@@ -47,7 +47,7 @@ export function MenuList({ fit, page, venue, media, photos }: Props) {
             <div className="row" key={`gap-${i}`} aria-hidden />
           ))}
           {column.map((row) => (
-            <Row key={row.type === 'header' ? `h-${row.sectionId}` : row.item.id} row={row} fit={fit} venue={venue} media={media} photos={photos} decimals={decimals} />
+            <Row capacity={fit.rows - (fit.blocked[index] ?? 0)} key={row.type === 'header' ? `h-${row.sectionId}` : row.item.id} row={row} fit={fit} venue={venue} media={media} photos={photos} decimals={decimals} />
           ))}
         </div>
       ))}
@@ -55,7 +55,7 @@ export function MenuList({ fit, page, venue, media, photos }: Props) {
   )
 }
 
-function Row({ row, fit, venue, media, photos, decimals }: { row: MenuRow; fit: MenuFit; venue: Venue; media: Map<string, Media>; photos: boolean; decimals: boolean }) {
+function Row({ row, fit, venue, media, photos, decimals, capacity }: { capacity: number; row: MenuRow; fit: MenuFit; venue: Venue; media: Map<string, Media>; photos: boolean; decimals: boolean }) {
   if (row.type === 'header') {
     return (
       <div className="row head">
@@ -71,14 +71,16 @@ function Row({ row, fit, venue, media, photos, decimals }: { row: MenuRow; fit: 
     )
   }
   const { item } = row
+  const tracks = Math.min(capacity, rowTracks(row, fit.rowHeight))
+  const diameter = Math.max(1, Math.min(item.badgeSize ?? 56, tracks * fit.rowHeight - 4))
   const labels = row.priceLabels.length > 0 ? row.priceLabels : ['']
   const sub = fit.twoLine ? detail(row) : ''
   const badge = row.beerPrices && item.badgeId ? media.get(item.badgeId) : undefined
   const picture = !badge && photos && item.imageId ? media.get(item.imageId) : undefined
   return (
-    <div className={`row item${row.soldOut ? ' sold' : ''}`} style={{ gridRow: `span ${rowTracks(row, fit.rowHeight)}` }}>
+    <div className={`row item${row.soldOut ? ' sold' : ''}`} style={{ gridRow: `span ${tracks}` }}>
       {row.showTap && <span className="tap">{item.tap}</span>}
-      {badge && <span className="pump-badge" style={{ width: `calc(var(--u) * ${item.badgeSize ?? 56})` }}><Picture media={badge} fit="contain" want="thumb" play={false} /></span>}
+      {badge && <span className="pump-badge" style={{ width: `calc(var(--u) * ${diameter})` }}><Picture media={badge} fit="contain" want="thumb" play={false} /></span>}
       {picture && (
         <span className="thumb">
           <Picture media={picture} fit="cover" want="thumb" play={false} />

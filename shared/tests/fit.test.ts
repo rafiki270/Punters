@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  DEFAULT_LOOK, PANEL_SHAPES, panelRects, rowTracks, displayedPrices,
+  DEFAULT_LOOK, editablePanels, PANEL_SHAPES, panelRects, rowTracks, displayedPrices,
   DESIGNS,
   MIN_FONT,
   TEMPLATES,
@@ -226,4 +226,15 @@ test('panels tile every orientation and paginate only selected menu sections', (
     assert.equal(frames.length, fits[1]!.pages.length)
   }
   assert.deepEqual(slidePictureIds(split), ['poster'])
+})
+
+test('editing legacy panels retains the menu selection, the picture order and the orientation', () => {
+  const legacy = slide('old', {layout:'menu-media', config:{ side:'left', share:40, sections:['taps'], pictures:[{id:'a',fit:'contain'},{id:'b'}] }})
+  const wide = editablePanels(legacy, false)
+  assert.equal(wide.shape, 'big-right')
+  assert.equal(wide.share, 60)
+  assert.deepEqual(wide.panels[0]!.sections, ['taps'])
+  assert.deepEqual(wide.pictures.map((p) => p.id), [null,'a','b'])
+  assert.equal(wide.pictures[1]!.fit, 'contain')
+  assert.equal(editablePanels(legacy,true).shape, 'big-bottom')
 })

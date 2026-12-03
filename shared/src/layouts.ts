@@ -89,6 +89,7 @@ export type MessageConfig = z.infer<typeof MessageConfig>
 
 const Panel = MenuConfig.extend({ type: z.enum(['menu', 'picture']).default('picture') })
 const PanelsConfig = z.object({
+  logo: z.boolean().default(true),
   shape: z.enum(PANEL_SHAPES).default('side'),
   share: z.number().int().min(25).max(75).default(50),
   panels: z.array(Panel).max(4).default([]),
@@ -235,7 +236,7 @@ export function editablePanels(slide: Pick<Slide, 'layout' | 'config'>, portrait
   if (slide.layout === 'pictures') {
     const old = configFor({ ...slide, layout: 'pictures' })
     const shape = portrait ? ({side: 'stack', three: 'three-stack', 'big-left': 'big-top', grid: 'grid', stack: 'stack'} as const)[old.arrange] : old.arrange
-    return slideConfig('panels', { shape, pictures: old.pictures, panels: old.pictures.map(() => ({ type: 'picture' })) })
+    return slideConfig('panels', { shape, logo: old.logo, pictures: old.pictures, panels: old.pictures.map(() => ({ type: 'picture' })) })
   }
   const picture = slide.layout === 'media' ? configFor({ ...slide, layout: 'media' }).pictures : []
   return slideConfig('panels', { shape: 'single', pictures: picture,

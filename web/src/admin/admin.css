@@ -228,6 +228,9 @@
 .tap-row[data-empty] .tap-number { background: var(--line-2); color: var(--ink-2); }
 .beer-pick { position: relative; flex: 1; min-width: 0; display: grid; }
 .beer-input { height: 30px; font-weight: 650; text-overflow: ellipsis; }
+.editor-preview { position: relative; }
+.panel-hit { position: absolute; background: transparent; border: 0; cursor: pointer; }
+.panel-hit:hover, .panel-hit:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .panel-map { position: relative; height: 150px; }
 .panel-map button { position: absolute; border: 2px solid var(--surface); border-radius: 8px; background: var(--sunk); color: var(--ink); cursor: pointer; }
 .panel-map button[aria-pressed=true] { background: var(--ink); color: var(--surface); }

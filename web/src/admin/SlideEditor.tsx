@@ -1,5 +1,5 @@
 import {
-  editablePanels, type PanelsConfig,
+  editablePanels, panelRects, type PanelsConfig,
   ARRANGEMENT_COUNT,
   type Arrangement,
   DESIGNS,
@@ -32,6 +32,7 @@ export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
   const [page, setPage] = useState(0)
   const [choosing, setChoosing] = useState(false)
   const config = slideConfig(slide.layout, slide.config) as Config
+  const panels = slide.layout === 'panels' ? config as PanelsConfig : null
   const frames = useSlideFrames(snap, slide, portrait)
   const design = designOf(slide)
 
@@ -73,6 +74,14 @@ export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
         <div className="editor-stage">
           <div className="editor-preview" data-portrait={portrait ? '' : undefined}>
             <SlidePreview snap={snap} slide={slide} portrait={portrait} page={page} editing small={false} />
+            {panels && panelRects(panels.shape, panels.share).map((rect, index) => (
+              <button type="button" key={rect.label} className="panel-hit" aria-label={`Edit ${rect.label.toLowerCase()} panel`}
+                style={{ left: `${100 * rect.x}%`, top: `${100 * rect.y}%`, width: `${100 * rect.w}%`, height: `${100 * rect.h}%` }}
+                onClick={(event) => {
+                  selectPanel(index)
+                  event.currentTarget.closest('.editor')?.querySelector('.panel-content')?.scrollIntoView({ block: 'nearest' })
+                }} />
+            ))}
           </div>
           {frames.length > 1 && (
             <div className="row-gap editor-pages">

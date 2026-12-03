@@ -1,6 +1,6 @@
 import { type PanelsConfig, type Snapshot, panelRects } from '@punters/shared'
 import { MenuControls, PictureAreas } from './SlideEditor.tsx'
-import { Segmented } from '../ui/kit.tsx'
+import { Segmented, Switch } from '../ui/kit.tsx'
 
 interface Props {
   config: PanelsConfig
@@ -19,7 +19,7 @@ export function PanelEditor({ config, snap, selected, select, set, pages, second
   const index = Math.min(selected, rects.length - 1)
   const panel = config.panels[index]!
   const change = (patch: Partial<typeof panel>) => set({ panels: config.panels.map((p, i) => i === index ? { ...p, ...patch } : p) })
-  return <section className="group fields">
+  return <section className="group fields panel-content">
     <h3 className="section-title">Panel content</h3>
     <div className="panel-map" role="group" aria-label="Choose a panel">
       {rects.map((rect, i) => <button type="button" key={rect.label} aria-pressed={i === index} onClick={() => select(i)}
@@ -36,5 +36,6 @@ export function PanelEditor({ config, snap, selected, select, set, pages, second
     {panel.type === 'menu' ? <MenuControls snap={snap} config={panel} set={change} pages={pages} font={font} autoFont={autoFont} seconds={seconds} />
       : <PictureAreas key={index} snap={snap} pictures={[config.pictures[index]!]}
           onChange={([picture]) => set({ pictures: config.pictures.map((p, i) => i === index ? picture! : p) })} />}
+    <Switch checked={config.logo} onChange={(logo) => set({ logo })} label="Show your logo" />
   </section>
 }

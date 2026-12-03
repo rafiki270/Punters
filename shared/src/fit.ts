@@ -153,7 +153,7 @@ export function flow(rows: MenuRow[], capacity: number, columns: number, blocked
       col = []
       used = 0
     }
-    used += tracks
+    used += Math.min(room(), tracks)
     col.push(row)
   })
   if (col.length > 0) cols.push(col)
@@ -199,7 +199,7 @@ export function fitMenu(input: MenuFitInput): MenuFit {
     chars: 20 + priceColumns * 6.5 + (hasTaps ? 3 : 0) + (input.photos ? 3 : 0),
   }
   const font = (r: number, c: number) =>
-    Math.min(MAX_FONT, fontByHeight(area, r, m), fontByWidth(area, c, m, COLUMN_GAP))
+    Math.max(6, Math.min(MAX_FONT, fontByHeight(area, r, m), fontByWidth(area, c, m, COLUMN_GAP)))
   const lay = (r: number, c: number) => flow(rows, r, c, blockedRows(corner, c, area.h / r, r), area.h / r)
   const candidates = input.columns === 'auto' ? [1, 2, 3, 4].filter((c) => c <= MAX_COLUMNS) : [input.columns]
   /** Most rows per column that stay readable. */

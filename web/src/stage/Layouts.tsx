@@ -6,7 +6,7 @@ import {
   type Picture as PictureArea,
   type Section,
   displayedPrices,
-  panelRects, PANEL_PAD,
+  panelRects, panelInsets, PANEL_PAD,
   type Venue,
   STAGE_LONG,
   STAGE_SHORT,
@@ -90,9 +90,10 @@ export function PanelsSlide(props: LayoutProps & { config: ConfigOf['panels'] })
   return <div className="s-fill">{panelRects(config.shape, config.share).map((rect, i) => {
     const panel = config.panels[i]!
     const fit = frame.panels?.[i]
+    const inset = panelInsets(rect, props.venue.look, config.logo)
     const bounds = { left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }
     return <div key={i} className="stage-panel" aria-label={rect.label} style={bounds}>
-      {panel.type === 'menu' && fit ? <div className="s-pad" style={{ padding: `calc(var(--u) * ${PANEL_PAD})` }}>
+      {panel.type === 'menu' && fit ? <div className="s-pad" style={{ padding: `calc(var(--u) * ${inset.top}) calc(var(--u) * ${PANEL_PAD}) calc(var(--u) * ${inset.bottom})` }}>
         <Title text={panel.title} />
         <div className="s-body"><MenuList fit={fit} page={frame.page % Math.max(1, fit.pages.length)} venue={props.venue} media={props.media} photos={panel.photos} /></div>
       </div> : <Area area={config.pictures[i]} props={props} want="lg" label="Choose a picture" />}

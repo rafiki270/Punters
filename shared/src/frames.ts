@@ -3,7 +3,7 @@
  * for a while: a slide, or one page of a slide whose list ran past one page.
  * The admin preview and the TV both build frames with this, from the same data.
  */
-import { panelRects, PANEL_PAD } from './panels.ts'
+import { panelRects, PANEL_PAD, type PanelRect } from './panels.ts'
 import { configFor } from './layouts.ts'
 import type { MenuConfig } from './layouts.ts'
 import type { Item, Look, Screen, Section, Slide } from './types.ts'
@@ -143,6 +143,22 @@ export function cardItems(sections: Section[], items: Item[], pick: 'all' | stri
   return pickSections(sections, pick).flatMap((s) => visibleItems(s, items))
 }
 
+/** Reserve only the panel edges that can intersect the venue logo or page dots. */
+export function panelInsets(rect: PanelRect, look?: Look, showLogo = true) {
+  let top = PANEL_PAD
+  let bottom = rect.y + rect.h >= .999 && look?.dots ? DOTS_H + 4 : PANEL_PAD
+  if (showLogo && logoShown(look)) {
+    const at = look.logoPosition
+    const left = at.endsWith('left') ? 0 : at.endsWith('right') ? .57 : .3
+    if (rect.x < left + .43 && rect.x + rect.w > left) {
+      const reserve = LOGO_INSET + LOGO_H[look.logoSize] + 12
+      if (at.startsWith('top') && rect.y === 0) top = reserve
+      if (at.startsWith('bottom') && rect.y + rect.h >= .999) bottom = Math.max(bottom, reserve)
+    }
+  }
+  return { top, bottom }
+}
+
 export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
   const base = { slide, durationSec: slide.durationSec }
   if (slide.layout === 'menu' || slide.layout === 'menu-media') {
@@ -158,9 +174,10 @@ export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
     const panels = panelRects(config.shape, config.share).map((rect, i) => {
       const panel = config.panels[i]!
       if (panel.type === 'picture') return null
+      const inset = panelInsets(rect, ctx.look, config.logo)
       return fitMenuSlide(panel, ctx, undefined, {
         w: rect.w * stage.w - 2 * PANEL_PAD,
-        h: rect.h * stage.h - 2 * PANEL_PAD - (panel.title ? TITLE_H : 0),
+        h: Math.max(50, rect.h * stage.h - inset.top - inset.bottom - (panel.title ? TITLE_H : 0)),
       })
     })
     const pages = Math.max(1, ...panels.map((fit) => fit?.pages.length ?? 0))
