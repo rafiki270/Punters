@@ -1,0 +1,11 @@
+services:
+  punters:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "4400:4400"
+    volumes:
+      - ./data:/data
+    env_file:
+      - path: .env
+        required: false

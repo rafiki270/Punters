@@ -228,3 +228,52 @@ If `main` becomes the v2 tree while a venue still tracks it, that venue's next
 update deletes its running app. Before v2 lands on `main`, each installed venue has
 to be moved to the `v1` branch or migrated, and v2 images need their own tag line.
 Until then v2 stays on its own branch.
+
+## 8. Where v2 stands
+
+Checked against the list above on 3 December 2026.
+
+**Done, often differently**
+
+| v1 | v2 |
+| --- | --- |
+| Numbered taps, assign by typing, create while assigning, clear, kicked, history | The tap board. Kicked is "sold out"; the section chooses struck-through or hidden. |
+| Beers, other drinks, cocktails, food as separate kinds | One menu of sections; a section's kind decides its fields. |
+| Serve sizes and per-size prices | Price columns per section. |
+| Archive, hidden, disabled | One switch: on, sold out, off. |
+| Beer colour, guest and dietary flags | Kept, and now shown on the TV. |
+| Rotation, per-page duration, page indicator | Slides with their own durations; page dots. |
+| Pause, next, sync, reload from admin | Hold, next, back, reload. Sync is no longer needed. |
+| Identify and sort screens | Identify; drag the wall into order. |
+| Screens split a long list between them | "Carry on across them" when screens share slides. |
+| Zones | Sharing slides between screens. |
+| Pairing by code | Eight characters; release; planned screens. |
+| Several outputs on one PC | One window per display, each its own TV. |
+| Light/dark, background, logo placement | 15 designs, own colours and fonts, logo position and size. |
+| 30 templates of slots | 16 layouts, every one previewed with real content. |
+| Media, pairing two portrait images | Picture layouts with 1 to 4 areas, each fit or fill. |
+| WebP versions, fast loading | Kept, plus crop, resize, search and "used in". |
+| Optional single admin password | Passcode. |
+| Demo data | `scripts/demo.mjs`. |
+
+**New in v2:** MCP for every operation; always-fit sizing; live previews and the wall
+simulator; planned screens; photo enhancement, reshaping, generated photos and
+backgrounds; the Tonight spotlight; logo preparation.
+
+**Not built yet**
+
+| | |
+| --- | --- |
+| Backup and restore | Nothing yet. Until then, copy the `data` folder. |
+| Hosted sign-in, organisations, shared menus | Hosted mode has no sign-in. Self-hosted only. |
+| Raspberry Pi kiosk installer, system service, published image | A `Dockerfile` exists and has not been built or run. |
+| `punters.local` discovery | The address is shown in Settings instead. |
+| Factory reset, update button | Not built. |
+| Translations of the interface | English only. Currency and number style are settings. |
+| Default prices for new items | In the data and the API; no control in the admin. |
+| Controls on the TV itself (pause, next, admin overlay) | Done from the admin instead. |
+| IBU, "coming soon" taps, ticker and clock slots | Dropped. |
+| Scheduling by time of day, CSV import | Never existed; still not built. |
+
+**Built and not yet proven:** the calls to Anthropic, OpenAI and Gemini (no keys were
+available to test with), and video poster frames (no ffmpeg on the test machine).

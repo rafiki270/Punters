@@ -59,19 +59,25 @@ though the old interface was ugly:
 Everything is MCP-enabled. Anything a person can do in the interface, an AI agent can
 do through MCP: manage the menu, screens, layouts, media and the AI image tools.
 
-### 3. Templates
+### 3. Designs (templates)
 
-Different templates, so a chalkboard pub, a neon cocktail bar and a bright fast-food
-counter do not all look the same.
+**15 designs**, each with its own fonts and colours, so a chalkboard pub, a neon
+cocktail bar and a bright fast-food counter do not all look the same.
+
+Every venue can then make a design its own, by clicking, with nothing to learn:
+
+- **Colours:** click a colour dot to change it. There are preset colours and any
+  custom colour.
+- **Fonts:** pick a different one and see it change.
+- **Lines:** horizontal or vertical divider lines, in a colour that suits the theme.
+- **Live preview:** while setting up the look, a preview sits on the left showing
+  the venue's **real items**. Every click changes it in real time.
 
 ### 4. Layouts
 
-Different layouts for what goes where on a screen: menu only, menu beside a picture,
-a featured item, a full-screen graphic, and so on.
-
-The user picks the design they want. For example: media on the left and the menu on
-the right; or a single column on the left with two picture areas, one under the
-other, on the right.
+**15 page layouts.** The user picks the design they want. For example: media on the
+left and the menu on the right; or a single column on the left with two picture
+areas, one under the other, on the right.
 
 Layouts take the venue's own graphics. The user drops the graphic they want into a
 picture area, and can choose to show **two next to each other** (for example two
@@ -79,6 +85,18 @@ portrait posters side by side on a landscape TV).
 
 Each picture area has its own scaling choice: **aspect fit** (the whole picture,
 inside the area) or **aspect fill** (the area filled, the overflow cropped).
+
+### Logo
+
+- Upload the logo of the restaurant or place.
+- Check it is the right size and **resize it** if needed.
+- **Keep its transparent pixels** (alpha).
+- Choose **where the logo sits**. It stays in the same position across slides.
+
+### Page dots
+
+Choose whether to show pagination at the bottom: dots showing where we are, like the
+page dots on an iPhone home screen.
 
 ### 5. It always fits, and it never scrolls
 
@@ -106,6 +124,19 @@ These are the test cases the interface is checked against.
   one. The venue chooses per screen.
 - Screens must be easy to **identify** (which TV is which) and to **sort** (put them
   in the order they hang on the wall), in the most intuitive way possible.
+- **Simulator.** If the venue is going to have three TVs in a row, it must be able to
+  simulate three TVs in a row: a full simulator of what will be displayed on each TV.
+
+Connecting a TV:
+
+1. The TV goes to **a single URL**.
+2. If it is not registered, it shows a code: **eight letters and numbers, as 4 and
+   4**, each in its own bordered token.
+3. In the system the user chooses **Add TV** and types those letters in. At that
+   moment the TV is registered to their account.
+4. The user can **release** a TV. It then shows a code again.
+5. The TV's identity is saved **permanently in a cookie** on the TV, so it survives
+   a restart.
 
 ### 8. Menu
 
@@ -147,12 +178,24 @@ Submit a graphic to an AI to convert it from **landscape to portrait** or **port
 to landscape**, keeping everything that is in it (all the text, logos, products and
 prices), rearranged for the new shape.
 
+### 13. Tonight: a customer on the screens
+
+A member of staff takes a photo of a customer and says "put it on for tonight":
+
+- choose **where** it is displayed or rotated;
+- it stays **until the next one arrives**, or **just for tonight**, and then the
+  screens go back to their default;
+- choose what **fun** to have with the person's picture. The fun version is generated
+  with the OpenAI image API.
+
 ## How it has to feel
 
 - **No AI slop.** Not in the interface, not in the copy, not in the generated images.
+  No page fillers.
 - **Intuitive.** A bar manager should not need a manual.
 - **Super simple setup.** From nothing to a menu on a TV in minutes.
 - The interface is designed around the person using it, not around the data model.
+- Click and change, so anybody can configure whatever they want.
 
 ## How the work proceeds
 
@@ -160,6 +203,9 @@ prices), rearranged for the new shape.
 2. Write this brief in `docs/`.
 3. Map what the old system did (sub-agents), into `docs/v1-feature-map.md`.
 4. Design and build the v2 interface, as usable and user-centred as it can be made.
+5. Have the whole interface reviewed for usability by an Opus agent, run it against
+   the most highly regarded UX/UI skill on GitHub, and remove any UI slop or filler
+   the review finds.
 
 ## Readings of the brief
 
@@ -173,3 +219,6 @@ was chosen. Correct any that are wrong.
 | "an LLM is going to kick out" | an LLM kicks in | The research step starts automatically when a cocktail is added. |
 | "if it's an owned cocktail" | if it's a known cocktail | The Generate button depends on research finding what the drink looks like. A house cocktail nobody has photographed needs another route: the venue's own photo or description. v2 supports both. |
 | "set if there are two next to each other" | two graphics side by side on one screen | v1 calls this pairing. |
+| "scale, aspect, fit, scale, aspect, fill" | each picture area chooses aspect fit or aspect fill | The two standard ways to scale a picture into a box. |
+| "OpenAI Image 2.5, or whatever it is" | OpenAI's current image model | The model is a setting, not fixed in code. |
+| "select a section where it's supposed to be displayed" | choose which screens show the photo | "Section" here means a place on the wall, not a menu section. |

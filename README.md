@@ -1,0 +1,84 @@
+# Punters
+
+Punters runs the TVs above a bar or counter: what is on, what it costs, and the
+venue's own posters and photos. It is for any place with a menu on a screen: pubs,
+takeaways, fast-food counters, cafés and restaurants.
+
+This is version 2, rebuilt from an empty tree. Version 1 is archived on the `v1`
+branch (tag `v1-archive`). What v2 has to be is written down in
+[`docs/brief.md`](docs/brief.md).
+
+> **Status: alpha.** It runs on a venue's own machine and everything below works
+> there. The hosted service, backup and the installers are not built yet. See
+> [where v2 stands](docs/v1-feature-map.md#8-where-v2-stands).
+
+## What you can do with it
+
+- **Put a menu on a TV in minutes.** Open one address on the TV, type the code it
+  shows, and your menu is on it.
+- **Any beer on any tap.** Click a tap, type a few letters, pick the beer.
+- **Switch things on and off with one tap.** On, sold out, or off the menu.
+- **It always fits.** Three beers or thirty-five, the list is sized to the screen.
+  Nothing scrolls. When there is too much for one screen it turns the page, or
+  carries on across the next screen.
+- **See it before the customers do.** Every preview is drawn by the same code as
+  the TV, on the same clock. Plan a wall of screens and watch it before a single
+  TV is connected.
+- **15 designs, 16 layouts.** Change any colour or font with a click and watch
+  your real menu change.
+- **Pictures that load fast.** Every upload is kept once and shrunk copies are made
+  for lists and screens. Crop, resize and reshape them in the library.
+- **Tonight.** Take a photo of a customer and put it on the screens for the
+  evening. It comes down by itself.
+- **Anything you can do, an AI assistant can do.** Every action is also an MCP tool.
+
+AI is optional. With keys added in Settings, Punters can look up what a cocktail is,
+generate a photo of it, improve your food photos while keeping them truthful,
+rearrange a poster from landscape to portrait, and generate backgrounds. Without
+keys, the photo touch-up, reshaping and ready-made backgrounds still work on your
+own machine.
+
+## Run it
+
+You need [Node.js 24](https://nodejs.org) or newer.
+
+```bash
+git clone https://github.com/rafiki270/Punters.git
+cd Punters
+npm ci
+npm run build   # builds the web app once
+npm start       # http://localhost:4400
+```
+
+Open the address it prints, answer two questions, and follow the three steps on
+screen to connect a TV. Your data lives in the `data` folder.
+
+Want to look around first? Start the server, then fill it with a demo pub:
+
+```bash
+node scripts/demo.mjs
+```
+
+With Docker:
+
+```bash
+docker compose up --build   # http://localhost:4400, data in ./data
+```
+
+## On the TV
+
+Open `http://<your-server>:4400/tv` in the TV's browser. It shows an eight-character
+code. In Punters, go to **Screens**, choose **Add TV** and type the code. The TV
+remembers itself after a restart.
+
+One computer driving several TVs opens one window per TV; the pairing screen offers
+to do this for you.
+
+## For developers
+
+Architecture, the operation list, the MCP endpoint and the rules for contributors
+are in [`TECH.md`](TECH.md) and [`AGENTS.md`](AGENTS.md).
+
+## Licence
+
+Apache 2.0. See [`LICENSE`](LICENSE).
