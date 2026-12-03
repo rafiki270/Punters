@@ -86,6 +86,19 @@ export function lightness(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
 }
 
+/** How far apart two colours are, from 1 (the same) to 21 (black on white). Below 3 is hard to read. */
+export function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const channel = (i: number) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+    }
+    return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5)
+  }
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
 export interface ResolvedLook {
   template: TemplateInfo
   background: string

@@ -77,7 +77,7 @@ export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
             <Button onClick={() => setChoosing(true)}>Change layout</Button>
           </Group>
 
-          {(slide.layout === 'menu' || slide.layout === 'menu-media') && <MenuControls snap={snap} config={config} set={set} pages={frames.length} font={frames[0]?.menu?.font ?? 30} seconds={slide.durationSec} />}
+          {(slide.layout === 'menu' || slide.layout === 'menu-media') && <MenuControls snap={snap} config={config} set={set} pages={frames.length} font={frames[0]?.menu?.font ?? 30} autoFont={frames[0]?.menu?.autoFont ?? 30} seconds={slide.durationSec} />}
           {slide.layout === 'menu-media' && (
             <Group title="Pictures beside the menu">
               <Field label="Where">
@@ -221,7 +221,7 @@ function Sections({ snap, value, onChange }: { snap: Snapshot; value: 'all' | st
   const all = value === 'all'
   const picked = all ? snap.sections.map((s) => s.id) : value
   return (
-    <Field label="What to list">
+    <Field label="What to list" hint="The whole menu, or pick one or more sections.">
       <div className="chips">
         <button type="button" className="chip-btn" data-on={all ? '' : undefined} onClick={() => onChange('all')}>
           Whole menu
@@ -245,17 +245,20 @@ function Sections({ snap, value, onChange }: { snap: Snapshot; value: 'all' | st
   )
 }
 
-function fitNote(pages: number, seconds: number, manual: boolean): string {
-  if (pages <= 1) return manual ? 'Fits on one page at this size.' : 'Everything fits on one page.'
-  return `${pages} pages. The screen turns the page every ${seconds} seconds${manual ? '' : ', because this much will not fit one page at a readable size'}.`
+function fitNote(pages: number, seconds: number, percent: number | null): string {
+  const size = percent === null ? '' : ` Text is ${percent}% of the fit-to-screen size.`
+  if (pages <= 1) return (percent === null ? 'Everything fits on one page.' : 'Fits on one page.') + size
+  const why = percent === null ? ', because this much will not fit one page at a readable size' : ''
+  return `${pages} pages. The screen turns the page every ${seconds} seconds${why}.${size}`
 }
 
-function MenuControls({ snap, config, set, pages, font, seconds }: { snap: Snapshot; config: Config; set: (patch: Config) => void; pages: number; font: number; seconds: number }) {
+function MenuControls({ snap, config, set, pages, font, autoFont, seconds }: { snap: Snapshot; config: Config; set: (patch: Config) => void; pages: number; font: number; autoFont: number; seconds: number }) {
   const manual = config.size !== 'auto'
+  const percent = manual ? Math.round((font / autoFont) * 100) : null
   return (
     <Group title="Menu">
       <Sections snap={snap} value={config.sections} onChange={(sections) => set({ sections })} />
-      <Field label="Text size" hint={fitNote(pages, seconds, manual)}>
+      <Field label="Text size" hint={fitNote(pages, seconds, percent)}>
         <div className="row-gap">
           <Button onClick={() => set({ size: Math.max(8, Math.round((font / 1.12) * 10) / 10) })}>Smaller</Button>
           <Button variant={manual ? 'plain' : 'primary'} onClick={() => set({ size: 'auto' })} title="The biggest text at which everything fits one page">

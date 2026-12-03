@@ -5,11 +5,14 @@ import {
   type Job,
   LOGO_POSITIONS,
   type Look,
+  type Media,
   type Slide,
   type Snapshot,
   TEMPLATES,
+  contrast,
   resolveLook,
   slideConfig,
+  templateInfo,
 } from '@punters/shared'
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { act, toast, useVenue } from '../lib/store.ts'
@@ -19,8 +22,16 @@ import { MediaPicker, uploadFiles } from './MediaPicker.tsx'
 import { useJob } from './MediaTools.tsx'
 import { SlidePreview } from './Preview.tsx'
 
-/** Colours offered at a click. Any other colour is one more click away. */
-const PRESETS = ['#101216', '#1b130d', '#0f1a2e', '#17302a', '#3d1f3a', '#ffffff', '#f6f1e7', '#e6d6b8', '#ffd21f', '#f2b33d', '#ff6a2b', '#e4002b', '#d6336c', '#7c4dff', '#1f6f8b', '#2f6b3d']
+type Role = 'background' | 'text' | 'accent' | 'line'
+
+/** A few colours that suit each job, a click away. The rest sit behind "More". */
+const SUGGESTED: Record<Role, string[]> = {
+  background: ['#101216', '#1b130d', '#0f1a2e', '#17302a', '#ffffff', '#f6f1e7', '#ffd21f', '#ffe3ec'],
+  text: ['#ffffff', '#f6ead8', '#f3eedd', '#161616', '#2a2420', '#16283a'],
+  accent: ['#f2b33d', '#ff6a2b', '#e4002b', '#d6336c', '#7c4dff', '#1f6f8b', '#2f6b3d', '#161616'],
+  line: ['#ffffff', '#8b8377', '#161616', '#f2b33d', '#e4002b', '#1f6f8b'],
+}
+const MORE = ['#000000', '#3d1f3a', '#17110f', '#1d2a26', '#e6d6b8', '#e8eef2', '#fdf3e1', '#f7f6f2', '#e8a13a', '#f6d46b', '#d5a94e', '#ff4fa3', '#d7261e', '#b4532a', '#52c4a2', '#2f6bd8']
 
 const SAMPLES: { id: string; label: string; slide: (snap: Snapshot) => Partial<Slide> }[] = [
   { id: 'menu', label: 'Menu', slide: () => ({ layout: 'menu', config: {} }) },
@@ -33,29 +44,39 @@ const SAMPLES: { id: string; label: string; slide: (snap: Snapshot) => Partial<S
   { id: 'message', label: 'Message', slide: () => ({ layout: 'message', config: { title: 'Quiz night', body: 'Thursdays from 8pm' } }) },
 ]
 
+/** A look being tried out survives a visit to another page, until it is put on the screens or dropped. */
+let trying: Look | null = null
+
 export function LookPage() {
   const snap = useVenue()
-  // Changes show in the preview at once and are saved a moment later.
-  const [draft, setDraft] = useState<Look>(snap.venue.look)
+  const saved = snap.venue.look
+  const [draft, setDraft] = useState<Look>(trying ?? saved)
   const [sample, setSample] = useState('menu')
   const [portrait, setPortrait] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const dirty = useRef(false)
-  useEffect(() => {
-    if (!dirty.current) setDraft(snap.venue.look)
-  }, [snap.venue.look])
+  const [busy, setBusy] = useState(false)
+  const changed = JSON.stringify(draft) !== JSON.stringify(saved)
 
+  // Nothing here touches the TVs until "Put it on the screens": a manager can
+  // try fifteen designs in the middle of service and the pub sees none of it.
   const change = (patch: Partial<Look>) => {
     const next = { ...draft, ...patch }
+    trying = next
     setDraft(next)
-    dirty.current = true
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      void act('look.update', next, (s) => ({ ...s, venue: { ...s.venue, look: next } })).then(() => (dirty.current = false))
-    }, 250)
+  }
+  const apply = async () => {
+    setBusy(true)
+    await act('look.update', draft, (s) => ({ ...s, venue: { ...s.venue, look: draft } }))
+    trying = null
+    setBusy(false)
+    toast('Your screens have the new look.')
+  }
+  const drop = () => {
+    trying = null
+    setDraft(saved)
   }
 
   const resolved = resolveLook(draft)
+  const design = templateInfo(draft.template)
   const chosen = SAMPLES.find((s) => s.id === sample)!.slide(snap)
   const slide: Slide = {
     id: 'look-sample',
@@ -74,6 +95,17 @@ export function LookPage() {
     <>
       <div className="page-head">
         <h1>Look</h1>
+        {changed && (
+          <>
+            <span className="muted">Not on your screens yet.</span>
+            <Button icon="undo" onClick={drop}>
+              Go back
+            </Button>
+            <Button variant="primary" icon="tv" busy={busy} onClick={() => void apply()}>
+              Put it on the screens
+            </Button>
+          </>
+        )}
       </div>
       <div className="look">
         <div className="look-stage">
@@ -91,38 +123,36 @@ export function LookPage() {
               ]}
             />
           </div>
-          <p className="muted small">This is your real menu. Everything you change here changes on every screen.</p>
+          <p className="muted small">Your real menu, in the look you are trying.</p>
         </div>
 
         <div className="look-side">
           <Block title="Design">
             <div className="templates">
-              {TEMPLATES.map((t) => {
-                const head = FONTS.find((f) => f.id === t.headFont)!
-                return (
-                  <button
-                    type="button"
-                    key={t.id}
-                    className="template"
-                    data-on={draft.template === t.id ? '' : undefined}
-                    title={t.hint}
-                    style={{ '--t-bg': t.background, '--t-fg': t.text, '--t-accent': t.accent, fontFamily: head.family } as CSSProperties}
-                    // A new design starts with its own colours and fonts.
-                    onClick={() => change({ template: t.id, background: null, text: null, accent: null, line: null, headFont: null, bodyFont: null, lines: 'design' })}
-                  >
-                    <span>{t.name}</span>
-                    <i />
-                  </button>
-                )
-              })}
+              {TEMPLATES.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  className="template"
+                  data-on={draft.template === t.id ? '' : undefined}
+                  title={t.hint}
+                  style={{ '--t-bg': t.background, '--t-fg': t.text, '--t-accent': t.accent, fontFamily: FONTS.find((f) => f.id === t.headFont)!.family } as CSSProperties}
+                  // A new design starts with its own colours and fonts.
+                  onClick={() => change({ template: t.id, background: null, text: null, accent: null, line: null, headFont: null, bodyFont: null, lines: 'design' })}
+                >
+                  <span>{t.name}</span>
+                  <i />
+                </button>
+              ))}
             </div>
           </Block>
 
           <Block title="Colours">
-            <ColorRow label="Background" value={resolved.background} custom={draft.background !== null} onChange={(background) => change({ background })} />
-            <ColorRow label="Text" value={resolved.text} custom={draft.text !== null} onChange={(text) => change({ text })} />
-            <ColorRow label="Accent" value={resolved.accent} custom={draft.accent !== null} onChange={(accent) => change({ accent })} />
-            <ColorRow label="Lines" value={draft.line ?? ''} custom={draft.line !== null} onChange={(line) => change({ line })} />
+            <ColorRow role="background" label="Background" value={resolved.background} own={design.background} custom={draft.background !== null} onChange={(background) => change({ background })} />
+            <ColorRow role="text" label="Text" value={resolved.text} own={design.text} custom={draft.text !== null} onChange={(text) => change({ text })} />
+            {contrast(resolved.text, resolved.background) < 3 && <p className="error-text small">Hard to read: the text is too close to the background.</p>}
+            <ColorRow role="accent" label="Accent" value={resolved.accent} own={design.accent} custom={draft.accent !== null} onChange={(accent) => change({ accent })} />
+            {contrast(resolved.accent, resolved.background) < 1.6 && <p className="error-text small">The accent barely shows against this background.</p>}
             <Field label="Divider lines">
               <Segmented
                 value={draft.lines}
@@ -136,18 +166,19 @@ export function LookPage() {
                 ]}
               />
             </Field>
+            {draft.lines !== 'none' && <ColorRow role="line" label="Line colour" value={draft.line ?? ''} own="" custom={draft.line !== null} onChange={(line) => change({ line })} />}
           </Block>
 
           <Block title="Lettering">
-            <FontRow label="Headings" value={resolved.headFont.id} onChange={(headFont) => change({ headFont })} />
-            <FontRow label="Everything else" value={resolved.bodyFont.id} onChange={(bodyFont) => change({ bodyFont })} />
+            <FontRow label="Headings" value={resolved.headFont.id} own={design.headFont} onChange={(headFont) => change({ headFont })} />
+            <FontRow label="Everything else" value={resolved.bodyFont.id} own={design.bodyFont} onChange={(bodyFont) => change({ bodyFont })} />
           </Block>
 
-          <LogoBlock snap={snap} look={draft} change={change} />
+          <LogoBlock snap={snap} look={draft} background={resolved.background} change={change} />
           <BackgroundBlock snap={snap} look={draft} change={change} />
 
           <Block title="Page dots">
-            <Switch checked={draft.dots} onChange={(dots) => change({ dots })} label="Show dots at the foot when a screen has more than one page" />
+            <Switch checked={draft.dots} onChange={(dots) => change({ dots })} label="Dots at the foot of the screen show which page is up" />
           </Block>
         </div>
       </div>
@@ -164,20 +195,39 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-/** A row of colour dots: click one and the preview changes. The last dot opens any colour. */
-function ColorRow({ label, value, custom, onChange }: { label: string; value: string; custom: boolean; onChange: (value: string | null) => void }) {
+interface ColorProps {
+  role: Role
+  label: string
+  /** The colour in force, or "" when there is none of its own. */
+  value: string
+  /** The design's own colour for this job. */
+  own: string
+  custom: boolean
+  onChange: (value: string | null) => void
+}
+
+/** Click a dot and the preview changes. "More" opens the wider palette; the last dot is any colour at all. */
+function ColorRow({ role, label, value, own, custom, onChange }: ColorProps) {
+  const [more, setMore] = useState(false)
+  const dots = [...new Set([own, ...SUGGESTED[role], ...(more ? MORE : [])].filter(Boolean).map((c) => c.toLowerCase()))]
+  const current = value.toLowerCase()
+  // A colour picked from "any colour" shows as its own dot, so it is clear what is chosen.
+  if (current && !dots.includes(current)) dots.push(current)
   return (
     <div className="color-row">
       <span className="field-label">{label}</span>
       <div className="color-dots">
-        {PRESETS.map((color) => (
-          <button type="button" key={color} className="color-dot" style={{ background: color }} data-on={value.toLowerCase() === color ? '' : undefined} onClick={() => onChange(color)} aria-label={`${label} ${color}`} />
+        {dots.map((color) => (
+          <button type="button" key={color} className="color-dot" style={{ background: color }} data-on={current === color ? '' : undefined} onClick={() => onChange(color)} aria-label={`${label} ${color}`} />
         ))}
-        <label className="color-dot color-any" style={{ background: value || 'var(--sunk)' }} title="Any colour">
-          <input type="color" value={value || '#888888'} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: any colour`} />
+        <label className="color-dot color-any" title="Any colour">
+          <input type="color" value={current || '#888888'} onChange={(e) => onChange(e.target.value)} aria-label={`${label}: any colour`} />
         </label>
+        <button type="button" className="color-reset" onClick={() => setMore(!more)}>
+          {more ? 'Fewer' : 'More'}
+        </button>
         {custom && (
-          <button type="button" className="color-reset" onClick={() => onChange(null)} title="Back to the design's own colour">
+          <button type="button" className="color-reset" onClick={() => onChange(null)} title="Back to the design's own">
             Reset
           </button>
         )}
@@ -186,16 +236,24 @@ function ColorRow({ label, value, custom, onChange }: { label: string; value: st
   )
 }
 
-function FontRow({ label, value, onChange }: { label: string; value: FontId; onChange: (value: FontId) => void }) {
+const COMMON: FontId[] = ['inter', 'oswald', 'bebas', 'fraunces', 'playfair', 'caveat-brush']
+
+function FontRow({ label, value, own, onChange }: { label: string; value: FontId; own: FontId; onChange: (value: FontId) => void }) {
+  const [more, setMore] = useState(false)
+  const short = [...new Set([own, value, ...COMMON])]
+  const list = more ? FONTS : FONTS.filter((f) => short.includes(f.id)).sort((a, b) => short.indexOf(a.id) - short.indexOf(b.id))
   return (
     <div className="font-row">
       <span className="field-label">{label}</span>
       <div className="font-list">
-        {FONTS.map((font) => (
+        {list.map((font) => (
           <button type="button" key={font.id} className="font-chip" data-on={value === font.id ? '' : undefined} style={{ fontFamily: font.family }} onClick={() => onChange(font.id)}>
             {font.name}
           </button>
         ))}
+        <button type="button" className="color-reset" onClick={() => setMore(!more)}>
+          {more ? 'Fewer' : `All ${FONTS.length}`}
+        </button>
       </div>
     </div>
   )
@@ -210,27 +268,31 @@ const POSITION_LABEL: Record<(typeof LOGO_POSITIONS)[number], string> = {
   'bottom-right': 'Bottom right',
 }
 
-function LogoBlock({ snap, look, change }: { snap: Snapshot; look: Look; change: (patch: Partial<Look>) => void }) {
+function LogoBlock({ snap, look, background, change }: { snap: Snapshot; look: Look; background: string; change: (patch: Partial<Look>) => void }) {
   const [busy, setBusy] = useState(false)
   const [picking, setPicking] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const logo = snap.media.find((m) => m.id === look.logoId)
+  // The logo is made ready for a TV (trimmed, shrunk, transparency kept) and tried in the preview first.
   const setLogo = async (mediaId: string) => {
     setBusy(true)
-    const result = await act<{ notes: string[] }>('look.set_logo', { mediaId })
+    const result = await act<{ logo: Media; notes: string[] }>('look.set_logo', { mediaId, use: false })
     setBusy(false)
-    if (result) toast(['Logo ready.', ...result.notes].join(' '))
+    if (!result) return
+    change({ logoId: result.logo.id, logoPosition: look.logoPosition === 'none' ? 'top-right' : look.logoPosition })
+    if (result.notes.length > 0) toast(result.notes.join(' '))
   }
   const uploadLogo = async (files: File[]) => {
-    setBusy(true)
     const [added] = await uploadFiles(files.slice(0, 1), () => undefined)
     if (added) await setLogo(added.id)
-    setBusy(false)
   }
+  const faint = logo?.color && look.logoPlate === 'none' && contrast(logo.color, background) < 1.7
   return (
     <Block title="Logo">
       <div className="logo-row">
-        <div className="logo-box">{logo ? <img src={pickUrl(logo, 'sm')} alt="Your logo" /> : <span className="muted small">No logo yet</span>}</div>
+        <div className="logo-box" style={{ background }}>
+          {logo ? <img src={pickUrl(logo, 'sm')} alt="Your logo" /> : <span className="small">No logo yet</span>}
+        </div>
         <div className="fields">
           <div className="row-gap">
             <Button icon="upload" busy={busy} onClick={() => file.current?.click()}>
@@ -241,7 +303,7 @@ function LogoBlock({ snap, look, change }: { snap: Snapshot; look: Look; change:
             </Button>
             {logo && <Button variant="quiet" onClick={() => change({ logoId: null })}>Remove</Button>}
           </div>
-          <p className="muted small">A PNG with a transparent background blends in best. Empty space is trimmed and oversized files are shrunk for you.</p>
+          <p className="muted small">A PNG with a transparent background blends in best. Empty space around it is trimmed, and a very large file is shrunk.</p>
         </div>
         <input ref={file} type="file" hidden accept="image/png,image/webp,image/jpeg,image/svg+xml" onChange={(e) => { void uploadLogo([...(e.target.files ?? [])]); e.target.value = '' }} />
       </div>
@@ -268,6 +330,17 @@ function LogoBlock({ snap, look, change }: { snap: Snapshot; look: Look; change:
               ]}
             />
           </Field>
+          <Field label="Behind the logo" hint={faint ? 'Your logo is close to the background colour and may be hard to see. A plate behind it fixes that.' : undefined}>
+            <Segmented
+              value={look.logoPlate}
+              onChange={(logoPlate) => change({ logoPlate })}
+              options={[
+                { value: 'none', label: 'Nothing' },
+                { value: 'dark', label: 'Dark plate' },
+                { value: 'light', label: 'Light plate' },
+              ]}
+            />
+          </Field>
         </>
       )}
       {picking && <MediaPicker snap={snap} imagesOnly title="Choose your logo" onPick={(media) => { setPicking(false); void setLogo(media.id) }} onClose={() => setPicking(false)} />}
@@ -282,7 +355,8 @@ function BackgroundBlock({ snap, look, change }: { snap: Snapshot; look: Look; c
   const [drawing, setDrawing] = useState<string | null>(null)
   const job = useJob(snap, (j) => j.type === 'generate' && j.itemId === null, jobId)
   const background = snap.media.find((m) => m.id === look.backgroundId)
-  // A generated background goes straight onto the screens when it is ready.
+  const resolved = resolveLook(look)
+  // A generated background goes into the preview when it is ready.
   useEffect(() => {
     if (jobId && job.result) {
       change({ backgroundId: job.result.id })
@@ -292,8 +366,9 @@ function BackgroundBlock({ snap, look, change }: { snap: Snapshot; look: Look; c
   }, [jobId, job.result?.id])
   const draw = async (style: string) => {
     setDrawing(style)
-    await act('media.draw_background', { style, color: resolveLook(look).accent, tone: resolveLook(look).dark ? 'dark' : 'light', use: true })
+    const made = await act<Media>('media.draw_background', { style, color: resolved.accent, tone: resolved.dark ? 'dark' : 'light' })
     setDrawing(null)
+    if (made) change({ backgroundId: made.id })
   }
   const generate = async () => {
     const started = await act<Job>('ai.generate_background', { idea })
@@ -302,13 +377,13 @@ function BackgroundBlock({ snap, look, change }: { snap: Snapshot; look: Look; c
   return (
     <Block title="Background">
       <div className="row-gap">
-        <div className="bg-now" style={{ backgroundImage: background ? `url(${pickUrl(background, 'thumb')})` : undefined }}>{!background && <span className="muted small">Plain colour</span>}</div>
+        <div className="bg-now" style={{ backgroundColor: resolved.background, backgroundImage: background ? `url(${pickUrl(background, 'thumb')})` : undefined }} />
         <Button icon="image" onClick={() => setPicking(true)}>
           Use your own picture
         </Button>
-        {background && <Button variant="quiet" onClick={() => change({ backgroundId: null })}>Remove</Button>}
+        {background && <Button variant="quiet" onClick={() => change({ backgroundId: null })}>Plain colour</Button>}
       </div>
-      <Field label="Ready-made, in your accent colour">
+      <Field label="Ready-made, drawn in your accent colour">
         <div className="chips">
           {BACKGROUND_STYLES.map((style) => (
             <button type="button" key={style.id} className="chip-btn" disabled={drawing !== null} onClick={() => void draw(style.id)}>
@@ -317,17 +392,21 @@ function BackgroundBlock({ snap, look, change }: { snap: Snapshot; look: Look; c
           ))}
         </div>
       </Field>
-      <Field label="Or have one made" hint={snap.ai.images ? 'It follows your accent colour and takes its cue from your logo.' : 'Needs an image AI key. Add one in Settings.'}>
-        <div className="row-gap">
-          <input className="input bg-idea" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Dark wood and hops, soft light" disabled={!snap.ai.images} />
-          <Button icon="sparkle" disabled={!snap.ai.images || !idea.trim()} busy={job.running} onClick={() => void generate()}>
-            Generate
-          </Button>
-        </div>
-        {job.failed && <span className="error-text small">{job.failed}</span>}
-      </Field>
+      {snap.ai.images ? (
+        <Field label="Or have one made from your colours and logo" hint="Say what you would like to see. It follows your accent colour and takes its cue from your logo.">
+          <div className="row-gap">
+            <input className="input bg-idea" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="Dark wood and hops, soft light" />
+            <Button icon="wand" disabled={!idea.trim()} busy={job.running} onClick={() => void generate()}>
+              Generate
+            </Button>
+          </div>
+          {job.failed && <span className="error-text small">{job.failed}</span>}
+        </Field>
+      ) : (
+        <p className="muted small">With an image AI key (Settings), Punters can also make a background from your colours and logo.</p>
+      )}
       {background && (
-        <Field label="How strongly it shows" hint="Lower it until the menu is easy to read.">
+        <Field label="How strongly it shows" hint="Turn it down until the menu is easy to read.">
           <input className="range" type="range" min={0} max={90} step={5} value={90 - look.backgroundDim} onChange={(e) => change({ backgroundDim: 90 - Number(e.target.value) })} aria-label="How strongly the background shows" />
         </Field>
       )}

@@ -80,15 +80,20 @@
 
 .logo {
   position: absolute;
+  display: flex;
   height: calc(var(--u) * var(--logo-h));
   max-width: 40%;
-  object-fit: contain;
   z-index: 3;
 }
+.logo img { height: 100%; max-width: 100%; object-fit: contain; }
+/* A plate keeps a pale logo visible on a pale design, and a dark one on a dark design. */
+.logo[data-plate='dark'], .logo[data-plate='light'] { padding: calc(var(--u) * 10) calc(var(--u) * 16); border-radius: calc(var(--u) * 14); }
+.logo[data-plate='dark'] { background: rgb(18 16 14 / 0.94); }
+.logo[data-plate='light'] { background: rgb(255 255 255 / 0.95); box-shadow: 0 0 0 calc(var(--u) * 1) rgb(0 0 0 / 0.08); }
 .logo[data-at^='top'] { top: calc(var(--u) * 30); }
 .logo[data-at^='bottom'] { bottom: calc(var(--u) * 30); }
-.logo[data-at$='left'] { left: calc(var(--u) * 44); object-position: left center; }
-.logo[data-at$='right'] { right: calc(var(--u) * 44); object-position: right center; }
+.logo[data-at$='left'] { left: calc(var(--u) * 44); }
+.logo[data-at$='right'] { right: calc(var(--u) * 44); }
 .logo[data-at$='center'] { left: 50%; transform: translateX(-50%); }
 
 .dots {
@@ -128,7 +133,8 @@
 .row .text { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
 .name-line { display: flex; align-items: center; gap: calc(var(--f) * 0.35); min-width: 0; }
 .name { font-size: var(--f); font-weight: 650; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sub { font-size: calc(var(--f) * 0.6); line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The second line is as large as the row allows, so it stays readable when the name is held back by the column width. */
+.sub { font-size: min(calc(var(--f) * 0.8), calc(var(--u) * var(--rowh) * 0.27)); line-height: 1.25; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .swatch { flex: none; width: calc(var(--f) * 0.5); height: calc(var(--f) * 0.5); border-radius: 50%; box-shadow: 0 0 0 calc(var(--u) * 1.5) color-mix(in oklab, var(--fg) 30%, transparent); }
 .chip {
   flex: none;
@@ -261,9 +267,16 @@
 .cards { height: 100%; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); gap: calc(var(--u) * 20); --cf: calc(var(--u) * var(--card-font)); }
 .card { display: flex; flex-direction: column; min-height: 0; background: var(--card); border-radius: calc(var(--u) * 16); overflow: hidden; }
 .card .area { flex: 1; }
-.card-text { flex: none; display: flex; align-items: baseline; gap: calc(var(--cf) * 0.5); padding: calc(var(--cf) * 0.5) calc(var(--cf) * 0.7); }
-.card-name { flex: 1; min-width: 0; font-size: var(--cf); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card-price { flex: none; font-size: var(--cf); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* A name that is one long word keeps whole, and the price drops beneath it. */
+.card-text { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 calc(var(--cf) * 0.5); padding: calc(var(--cf) * 0.5) calc(var(--cf) * 0.7); }
+/* Names wrap to a second line rather than being cut short. */
+.card-name { flex: 1 1 auto; min-width: min-content; font-size: var(--cf); font-weight: 650; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-price { flex: none; font-size: var(--cf); font-weight: 700; line-height: 1.2; color: var(--accent); font-variant-numeric: tabular-nums; }
+/* An item with no photo is a card of words, not an empty box. */
+.card-plain { justify-content: center; padding: calc(var(--cf) * 0.8); gap: calc(var(--cf) * 0.4); box-shadow: inset 0 0 0 calc(var(--u) * 2) var(--faint); background: transparent; }
+.card-plain .card-text { padding: 0; flex-direction: column; gap: calc(var(--cf) * 0.3); }
+.card-plain .card-name { flex: none; font-family: var(--font-head); font-size: calc(var(--cf) * 1.25); -webkit-line-clamp: 3; }
+.card-plain .card-desc { font-size: calc(var(--cf) * 0.74); line-height: 1.3; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card.sold .area { opacity: 0.35; filter: grayscale(1); }
 .card.sold .card-name { text-decoration: line-through; opacity: 0.6; }
 

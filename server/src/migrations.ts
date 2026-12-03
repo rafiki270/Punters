@@ -123,7 +123,10 @@ export const MIGRATIONS: string[] = [
     width INTEGER NOT NULL DEFAULT 1920,
     height INTEGER NOT NULL DEFAULT 1080,
     rotation INTEGER NOT NULL DEFAULT 0,
+    -- What the screen shows, and the slides that are its own. They differ only
+    -- while it is showing another screen's slides.
     playlist_id TEXT REFERENCES playlist(id) ON DELETE SET NULL,
+    own_playlist_id TEXT REFERENCES playlist(id) ON DELETE SET NULL,
     created_at INTEGER NOT NULL
   );
   CREATE TABLE job (

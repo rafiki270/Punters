@@ -1,5 +1,6 @@
-import { VENUE_KINDS } from '@punters/shared'
+import { VENUE_KINDS, formatPrice } from '@punters/shared'
 import { type ReactNode, useEffect, useState } from 'react'
+import { useTvAddresses } from '../lib/address.ts'
 import { rpc } from '../lib/api.ts'
 import { act, toast, useVenue } from '../lib/store.ts'
 import { Button, Field, Input, Segmented } from '../ui/kit.tsx'
@@ -20,6 +21,35 @@ interface Token {
 }
 
 const CURRENCIES = ['GBP', 'EUR', 'USD', 'CZK', 'PLN', 'SEK', 'NOK', 'DKK', 'CHF', 'AUD', 'CAD', 'NZD', 'JPY']
+/** Ways of writing a number, shown to the user as an example price rather than as a code. */
+const NUMBER_STYLES = ['en-GB', 'en-US', 'de-DE', 'fr-FR', 'cs-CZ', 'sv-SE', 'en-IE', 'ja-JP']
+
+function currencyName(code: string): string {
+  try {
+    const name = new Intl.DisplayNames(['en'], { type: 'currency' }).of(code)
+    return name ? `${name} (${code})` : code
+  } catch {
+    return code
+  }
+}
+
+/** A text box with its own Save button, for values that should not save by accident. */
+function SaveBox({ placeholder, label, type = 'text', onSave }: { placeholder: string; label: string; type?: 'text' | 'password'; onSave: (value: string) => void }) {
+  const [value, setValue] = useState('')
+  const save = () => {
+    if (!value.trim()) return
+    onSave(value.trim())
+    setValue('')
+  }
+  return (
+    <div className="row-gap">
+      <input className="input input-mid" type={type} value={value} placeholder={placeholder} aria-label={label} autoComplete="off" onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+      <Button disabled={!value.trim()} onClick={save}>
+        Save
+      </Button>
+    </div>
+  )
+}
 const KIND_NAME = { pub: 'Pub or bar', cafe: 'Café', takeaway: 'Takeaway or fast food', restaurant: 'Restaurant', other: 'Something else' }
 
 export function SettingsPage() {
@@ -33,8 +63,9 @@ export function SettingsPage() {
   }
   useEffect(refresh, [])
   const selfHosted = info?.mode === 'selfhosted'
-  const tvAddresses = info && ['localhost', '127.0.0.1'].includes(location.hostname) ? info.addresses.map((a) => `${a}/tv`) : [`${location.origin}/tv`]
+  const [tvAddress, ...otherAddresses] = useTvAddresses()
   const mcp = `${location.origin}/mcp`
+  const styles = [...new Set([snap.venue.locale, ...NUMBER_STYLES])]
 
   return (
     <>
@@ -59,23 +90,33 @@ export function SettingsPage() {
             <Field label="Currency">
               <select className="input" value={snap.venue.currency} onChange={(e) => void act('venue.update', { currency: e.target.value })}>
                 {[...new Set([snap.venue.currency, ...CURRENCIES])].map((c) => (
-                  <option key={c}>{c}</option>
+                  <option key={c} value={c}>
+                    {currencyName(c)}
+                  </option>
                 ))}
               </select>
             </Field>
-            <Field label="Number style" hint="How prices are written: £6.50 or 6,50 €.">
-              <Input value={snap.venue.locale} onCommit={(locale) => locale.trim() && void act('venue.update', { locale })} placeholder="en-GB" />
+            <Field label="How prices are written">
+              <select className="input" value={snap.venue.locale} onChange={(e) => void act('venue.update', { locale: e.target.value })}>
+                {styles.map((locale) => (
+                  <option key={locale} value={locale}>
+                    {formatPrice(123450, snap.venue.currency, locale, true)}
+                  </option>
+                ))}
+              </select>
             </Field>
           </div>
         </Block>
 
         <Block title="TVs">
           <p>On each TV, open this address. It shows a code; add it under Screens.</p>
-          {tvAddresses.map((address) => (
-            <div className="address" key={address}>
-              {address.replace(/^https?:\/\//, '')}
-            </div>
-          ))}
+          {tvAddress && <div className="address">{tvAddress}</div>}
+          {otherAddresses.length > 0 && (
+            <details className="small muted">
+              <summary>That address does not open on the TV?</summary>
+              <p>This server also answers on: {otherAddresses.join(', ')}</p>
+            </details>
+          )}
           <p className="muted small">A TV remembers itself after a restart. One computer driving several TVs opens one window per TV.</p>
         </Block>
 
@@ -127,15 +168,20 @@ export function SettingsPage() {
         {selfHosted && (
           <Block title="Passcode">
             <p>{info?.passcode ? 'A passcode is asked for before anyone can change things.' : 'Anyone on your network can open this page. Set a passcode to stop that.'}</p>
-            <div className="row-gap">
-              <Input className="input-mid" value="" placeholder={info?.passcode ? 'New passcode' : 'Choose a passcode'} onCommit={(passcode) => passcode && void act('system.set_passcode', { passcode }).then((ok) => { if (ok) { toast('Passcode set. You will be asked for it next time.'); refresh() } })} ariaLabel="Passcode" />
-              {info?.passcode && (
+            <SaveBox
+              type="password"
+              label="Passcode"
+              placeholder={info?.passcode ? 'New passcode' : 'Choose a passcode'}
+              onSave={(passcode) => void act('system.set_passcode', { passcode }).then((ok) => { if (ok) { toast('Passcode set. You will be asked for it next time.'); refresh() } })}
+            />
+            {info?.passcode && (
+              <div>
                 <Button variant="danger" onClick={() => void act('system.set_passcode', { passcode: '' }).then(refresh)}>
                   Remove the passcode
                 </Button>
-              )}
-            </div>
-            <p className="muted small">Press Enter to save. TVs never need the passcode.</p>
+              </div>
+            )}
+            <p className="muted small">TVs never need the passcode.</p>
           </Block>
         )}
 
@@ -160,7 +206,7 @@ function AiKeys() {
   return (
     <div className="fields">
       <Field label="Anthropic key, for looking items up" hint="Kept on this server. It is never shown again.">
-        <Input value="" placeholder="sk-ant-…" onCommit={(anthropicKey) => anthropicKey && save({ anthropicKey }, 'Anthropic key')} />
+        <SaveBox type="password" label="Anthropic key" placeholder="sk-ant-…" onSave={(anthropicKey) => save({ anthropicKey }, 'Anthropic key')} />
       </Field>
       <Field label="Picture key">
         <Segmented
@@ -171,9 +217,8 @@ function AiKeys() {
             { value: 'gemini', label: 'Google Gemini' },
           ]}
         />
-        <Input value="" placeholder={provider === 'openai' ? 'sk-…' : 'Gemini API key'} onCommit={(imageKey) => imageKey && save({ imageProvider: provider, imageKey }, 'Picture key')} />
+        <SaveBox type="password" label="Picture key" placeholder={provider === 'openai' ? 'sk-…' : 'Gemini API key'} onSave={(imageKey) => save({ imageProvider: provider, imageKey }, 'Picture key')} />
       </Field>
-      <p className="muted small">Press Enter to save a key.</p>
     </div>
   )
 }

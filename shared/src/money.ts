@@ -8,19 +8,30 @@ function digits(currency: string): number {
   }
 }
 
-export function formatPrice(minor: number, currency: string, locale: string): string {
+/**
+ * Formats a price. Whole amounts drop their decimals ("£6") unless `decimals`
+ * is true, which a list passes when any of its prices has pence, so a column
+ * never mixes "£6" with "£5.96".
+ */
+export function formatPrice(minor: number, currency: string, locale: string, decimals = false): string {
   const d = digits(currency)
   const value = minor / 10 ** d
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',
       currency,
-      minimumFractionDigits: Number.isInteger(value) ? 0 : d,
+      minimumFractionDigits: decimals || !Number.isInteger(value) ? d : 0,
       maximumFractionDigits: d,
     }).format(value)
   } catch {
     return value.toFixed(d)
   }
+}
+
+/** True when any of these prices has a fraction, so all of them should show decimals. */
+export function needsDecimals(prices: number[], currency: string): boolean {
+  const unit = 10 ** digits(currency)
+  return prices.some((p) => p % unit !== 0)
 }
 
 /** The number alone, for typing into a price box: 650 -> "6.50". */

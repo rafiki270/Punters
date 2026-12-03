@@ -59,7 +59,7 @@ export async function ingestImage(db: Db, venueId: string, input: string | Buffe
   const width = sideways ? meta.height : meta.width
   const height = sideways ? meta.width : meta.height
   await fsp.mkdir(folder, { recursive: true })
-  const url = (file: string) => `/media/${venueId}/${mediaId}/${file}`
+  const url = (file: string) => `/files/${venueId}/${mediaId}/${file}`
   const variants: MediaVariant[] = []
   try {
     const ext = meta.format === 'jpeg' ? 'jpg' : (meta.format ?? 'img')
@@ -123,7 +123,7 @@ export async function ingestVideo(db: Db, venueId: string, file: string, mime: s
   await fsp.mkdir(folder, { recursive: true })
   const origFile = `orig.${VIDEO_TYPES[mime] ?? 'mp4'}`
   await fsp.copyFile(file, path.join(folder, origFile))
-  const url = (name: string) => `/media/${venueId}/${mediaId}/${name}`
+  const url = (name: string) => `/files/${venueId}/${mediaId}/${name}`
   const bytes = (await fsp.stat(file)).size
   let width = 1920
   let height = 1080

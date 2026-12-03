@@ -106,6 +106,8 @@ export function ItemEditor({ snap, section, item, onClose }: Props) {
                 <Button small variant="quiet" icon="search" busy={looking} onClick={() => void research()}>
                   Look it up
                 </Button>
+              ) : section.kind === 'cocktail' ? (
+                'With an Anthropic key (Settings), Punters looks a cocktail up and fills this in.'
               ) : undefined
             }
           >

@@ -74,9 +74,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
   align-items: center;
   gap: 20px;
   height: 60px;
-  padding: 0 max(20px, calc((100vw - 1240px) / 2));
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
-  backdrop-filter: blur(14px);
+  padding: 0 max(20px, calc((100vw - 1360px) / 2));
+  /* Solid, not frosted: a filter here would trap the phone tab bar inside the header. */
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
@@ -98,7 +98,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .nav a:hover { color: var(--ink); background: var(--sunk); }
 .nav a[aria-current='page'] { color: var(--accent); background: var(--accent-soft); }
 .saved { display: flex; align-items: center; gap: 6px; min-width: 76px; justify-content: flex-end; color: var(--ink-3); font-size: 13px; }
-.page { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: 28px 20px 96px; }
+.page { flex: 1; width: 100%; max-width: 1360px; margin: 0 auto; padding: 28px 20px 96px; }
 .page-head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
 .page-head h1 { margin-right: auto; }
 .banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 18px; border-radius: 10px; background: var(--amber-soft); color: var(--amber); font-weight: 560; }
@@ -114,8 +114,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
     margin: 0;
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     justify-content: space-around;
-    background: color-mix(in srgb, var(--paper) 92%, transparent);
-    backdrop-filter: blur(14px);
+    background: var(--paper);
     border-top: 1px solid var(--line);
   }
   .nav a { flex: 1; flex-direction: column; gap: 2px; height: 48px; padding: 0; justify-content: center; font-size: 11px; }
@@ -152,6 +151,13 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .btn-small { height: 32px; padding: 0 11px; font-size: 13px; border-radius: 8px; }
 .btn-icon { width: 40px; padding: 0; }
 .btn-icon.btn-small { width: 32px; }
+/* Fingers need bigger targets than a mouse pointer. */
+@media (pointer: coarse) {
+  .btn-small { height: 44px; padding: 0 14px; font-size: 14px; }
+  .btn-icon.btn-small { width: 44px; }
+  .seg button { height: 40px; }
+  .chip-btn { height: 40px; }
+}
 .spin { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
 
@@ -164,6 +170,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   background: var(--surface);
 }
 textarea.input { height: auto; padding: 9px 12px; resize: vertical; line-height: 1.4; }
+.input { color: var(--ink); }
 .input::placeholder { color: var(--ink-3); }
 .input-bare { border-color: transparent; background: transparent; padding: 0 8px; }
 .input-bare:hover { border-color: var(--line-2); }
@@ -191,7 +198,7 @@ select.input { appearance: none; padding-right: 30px; background-image: url("dat
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
 .card-pad { padding: 18px; }
-.section-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 10px; }
+.section-title { font-size: 16px; font-weight: 680; margin-bottom: 12px; }
 .pill { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 12px; font-weight: 620; background: var(--sunk); color: var(--ink-2); white-space: nowrap; }
 .pill-ok { background: var(--accent-soft); color: var(--accent); }
 .pill-warn { background: var(--amber-soft); color: var(--amber); }
@@ -206,7 +213,7 @@ select.input { appearance: none; padding-right: 30px; background-image: url("dat
 .dialog-back { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px; background: rgb(15 12 8 / 0.5); animation: fade 0.15s ease; }
 .dialog { display: flex; flex-direction: column; width: 100%; max-width: 460px; max-height: calc(100dvh - 40px); background: var(--surface); border-radius: 16px; box-shadow: var(--shadow-pop); animation: rise 0.18s ease; }
 .dialog-wide { max-width: 1040px; }
-.dialog-full { max-width: 1500px; height: calc(100dvh - 40px); }
+.dialog-full { max-width: 1500px; }
 .dialog-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 14px 14px 22px; border-bottom: 1px solid var(--line); }
 .dialog-body { flex: 1; min-height: 0; overflow: auto; padding: 22px; }
 .dialog-foot { flex: none; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--line); }

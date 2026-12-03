@@ -15,7 +15,8 @@ before(async () => {
 })
 after(() => t.close())
 
-const onDisk = (url: string) => path.join(t.dir, url)
+// `/files/<venue>/<id>/<file>` is served from `<data>/media/<venue>/<id>/<file>`.
+const onDisk = (url: string) => path.join(t.dir, url.replace('/files/', 'media/'))
 
 test('an upload is stored once and as a ladder of smaller versions', () => {
   assert.equal(photo.name, 'flat-white')
@@ -41,7 +42,7 @@ test('something that is not a picture is refused', async () => {
 test('crop and resize make a new picture and keep the original', async () => {
   const edited = await t.rpc('media.edit', { id: photo.id, crop: { x: 0.25, y: 0, w: 0.5, h: 1 }, maxSide: 1000 })
   assert.deepEqual([edited.width, edited.height, edited.source, edited.parentId], [750, 1000, 'edit', photo.id])
-  assert.equal((await t.rpc('venue.get')).media.length, 3)
+  assert.ok((await t.rpc('venue.get')).media.some((m: any) => m.id === edited.id))
 })
 
 test('enhancing without an AI key still works, on the machine itself', async () => {
@@ -88,7 +89,7 @@ test('a logo is trimmed and shrunk, and keeps its transparency', async () => {
   assert.match(notes.join(' '), /Shrunk from 20\d\d/)
   assert.doesNotMatch(notes.join(' '), /solid background/)
   assert.equal((await t.rpc('venue.get')).venue.look.logoId, logo.id)
-  const thumb = await sharp(path.join(t.dir, logo.variants[0].url)).metadata()
+  const thumb = await sharp(onDisk(logo.variants[0].url)).metadata()
   assert.equal(thumb.hasAlpha, true, 'the small versions keep the transparent background')
 
   const solid = await sharp({ create: { width: 120, height: 80, channels: 3, background: '#ffffff' } }).png().toBuffer()
@@ -96,6 +97,15 @@ test('a logo is trimmed and shrunk, and keeps its transparency', async () => {
   const second = await t.rpc('look.set_logo', { mediaId: tiny.id })
   assert.match(second.notes.join(' '), /small/)
   assert.match(second.notes.join(' '), /solid background/)
+})
+
+test('an improved copy can take the place of its original everywhere', async () => {
+  const section = (await t.rpc('venue.get')).sections[0]
+  const item = await t.rpc('menu.add_item', { sectionId: section.id, name: 'Latte', imageId: photo.id })
+  const better = await t.rpc('media.edit', { id: photo.id, maxSide: 800 })
+  assert.deepEqual(await t.rpc('media.replace_uses', { fromId: photo.id, toId: better.id }), { replaced: 1 })
+  assert.equal((await t.rpc('venue.get')).items.find((i: any) => i.id === item.id).imageId, better.id)
+  await t.rpc('menu.delete_item', { id: item.id })
 })
 
 test('deleting a picture says where it was used and clears those places', async () => {

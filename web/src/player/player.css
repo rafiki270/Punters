@@ -34,7 +34,6 @@ html:has(.tv), html:has(.tv-pair), html:has(.tv-wait) { background: #000; }
   font-family: 'Inter Variable', system-ui, sans-serif;
   text-align: center;
 }
-.tv-pair-brand { font-size: 2.6vmin; font-weight: 700; letter-spacing: 0.3em; text-transform: uppercase; color: #f2b33d; }
 .tv-pair h1 { margin: 0; font-size: 5.4vmin; font-weight: 700; letter-spacing: -0.01em; }
 .tv-code { display: flex; gap: 5vmin; margin: 1vmin 0; }
 .tv-code-group { display: flex; gap: 1.4vmin; }

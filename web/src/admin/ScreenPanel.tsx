@@ -1,4 +1,4 @@
-import { type Screen, type Slide, type Snapshot, DESIGNS, activeSlides, designOf, isPortrait } from '@punters/shared'
+import { type Screen, type Slide, type Snapshot, DESIGNS, activeSlides, buildFrames, designOf, isPortrait } from '@punters/shared'
 import { useState } from 'react'
 import { act } from '../lib/store.ts'
 import { Icon } from '../ui/icons.tsx'
@@ -20,7 +20,7 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
   const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
   const [confirm, setConfirm] = useState<'remove' | 'release' | null>(null)
-  const [share, setShare] = useState(false)
+  const [share, setShare] = useState<'follow' | 'lead' | null>(null)
   const portrait = isPortrait(screen)
   const playlist = snap.playlists.find((p) => p.id === screen.playlistId)
   const slides = snap.slides.filter((s) => s.playlistId === screen.playlistId).sort((a, b) => a.position - b.position)
@@ -30,6 +30,9 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
   const status = screenStatus(screen)
   const sortable = useSortable(own, (ids) => void act('slides.order', { ids }))
   const live = activeSlides(slides, Date.now()).length
+  // Pages, not slides: one menu slide that runs to three pages turns the page three times.
+  const pages = buildFrames(slides, { sections: snap.sections, items: snap.items, portrait, look: snap.venue.look }).length
+  const others = snap.screens.filter((s) => s.id !== screen.id)
   const editingSlide = slides.find((s) => s.id === editing)
 
   const addSlide = async (designId: string) => {
@@ -65,9 +68,9 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
         <Menu
           label="More for this screen"
           items={[
-            snap.screens.length > 1 ? { label: 'Show the same as another screen…', icon: 'link', onSelect: () => setShare(true) } : null,
-            { label: 'Turn the picture a quarter', icon: 'rotate', onSelect: () => void act('screens.update', { id: screen.id, rotation: (screen.rotation + 90) % 360 }) },
-            !screen.paired ? { label: portrait ? 'Make it landscape' : 'Make it portrait', icon: 'rotate', onSelect: () => void act('screens.update', { id: screen.id, portrait: !portrait }) } : null,
+            others.length > 0 ? { label: 'Show the same as another screen…', icon: 'link', onSelect: () => setShare('follow') } : null,
+            { label: 'TV mounted sideways? Turn the picture', icon: 'sideways', onSelect: () => void act('screens.update', { id: screen.id, rotation: (screen.rotation + 90) % 360 }) },
+            !screen.paired ? { label: portrait ? 'Plan it as a wide TV' : 'Plan it as a tall TV', icon: 'shapes', onSelect: () => void act('screens.update', { id: screen.id, portrait: !portrait }) } : null,
             screen.paired ? { label: 'Reload the TV', icon: 'rotate', onSelect: () => void act('screens.reload', { ids: [screen.id] }) } : null,
             screen.paired ? { label: 'Release the TV', icon: 'tv', onSelect: () => setConfirm('release') } : null,
             { label: 'Remove this screen', icon: 'trash', danger: true, onSelect: () => setConfirm('remove') },
@@ -98,9 +101,20 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
       <p className="muted panel-line">
         {own.length === 0
           ? 'Nothing to show yet. Add a slide.'
-          : live === 1
+          : pages <= 1
             ? 'One slide: this screen stays on it. Add another and the screen will take turns.'
-            : `${live} slides, taking turns.`}
+            : live === 1
+              ? `This slide runs to ${pages} pages, so the screen turns the page.`
+              : `${live} slides, taking turns.`}
+        {linked.length > 1 && ' Changes to these slides show on every screen that shares them.'}
+        {pages > 1 && linked.length === 1 && others.length > 0 && (
+          <>
+            {' '}
+            <button type="button" className="link-btn" onClick={() => setShare('lead')}>
+              Carry on across another screen instead
+            </button>
+          </>
+        )}
       </p>
 
       <div className="slides">
@@ -138,7 +152,7 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
 
       {picking && <DesignPicker snap={snap} portrait={portrait} onPick={(id) => void addSlide(id)} onClose={() => setPicking(false)} />}
       {editingSlide && <SlideEditor snap={snap} slide={editingSlide} portrait={portrait} onClose={() => setEditing(null)} />}
-      {share && <ShareDialog snap={snap} screen={screen} onClose={() => setShare(false)} />}
+      {share && <ShareDialog snap={snap} screen={screen} lead={share === 'lead'} onClose={() => setShare(null)} />}
       {confirm === 'remove' && (
         <Confirm
           title={`Remove ${screen.name}?`}
@@ -161,24 +175,32 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
   )
 }
 
-function ShareDialog({ snap, screen, onClose }: { snap: Snapshot; screen: Screen; onClose: () => void }) {
+/**
+ * Two screens showing one set of slides. Either this screen takes up another's
+ * (follow), or another screen joins in on this one's (lead). Whichever screen
+ * joins keeps its own slides for when the two are separated.
+ */
+function ShareDialog({ snap, screen, lead, onClose }: { snap: Snapshot; screen: Screen; lead: boolean; onClose: () => void }) {
   const others = snap.screens.filter((s) => s.id !== screen.id)
-  const [withId, setWithId] = useState(others[0]?.id ?? '')
+  const [otherId, setOtherId] = useState(others[0]?.id ?? '')
   const [mode, setMode] = useState<'spread' | 'mirror'>('spread')
+  const other = others.find((s) => s.id === otherId)
+  const joiner = lead ? other : screen
+  const share = () => void act('screens.share', lead ? { id: otherId, withId: screen.id, mode } : { id: screen.id, withId: otherId, mode }).then(onClose)
   return (
     <Dialog
-      title={`${screen.name}: show the same as another screen`}
+      title={lead ? `Carry ${screen.name} on across another screen` : `${screen.name}: show the same as another screen`}
       onClose={onClose}
       footer={
-        <Button variant="primary" onClick={() => void act('screens.share', { id: screen.id, withId, mode }).then(onClose)}>
+        <Button variant="primary" onClick={share}>
           Share slides
         </Button>
       }
     >
       <div className="fields">
         <label className="field">
-          <span className="field-label">Which screen?</span>
-          <select className="input" value={withId} onChange={(e) => setWithId(e.target.value)}>
+          <span className="field-label">{lead ? 'Which screen joins in?' : 'Which screen?'}</span>
+          <select className="input" value={otherId} onChange={(e) => setOtherId(e.target.value)}>
             {others.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -196,7 +218,7 @@ function ShareDialog({ snap, screen, onClose }: { snap: Snapshot; screen: Screen
             <span>Every screen shows the same thing at the same moment.</span>
           </button>
         </div>
-        <p className="muted small">This screen’s own slides are replaced by the shared ones. You can separate them again at any time.</p>
+        <p className="muted small">{joiner?.name ?? 'That screen'} keeps its own slides. They come back when you separate the two.</p>
       </div>
     </Dialog>
   )

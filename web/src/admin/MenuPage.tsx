@@ -12,7 +12,7 @@ import {
 import { useState } from 'react'
 import { navigate, usePath } from '../lib/router.ts'
 import { act, toast, useVenue } from '../lib/store.ts'
-import { Button, Dialog, Empty, Input, Menu, Segmented } from '../ui/kit.tsx'
+import { Button, Confirm, Dialog, Empty, Input, Menu, Segmented } from '../ui/kit.tsx'
 import { useSortable } from '../ui/Sortable.tsx'
 import { Icon } from '../ui/icons.tsx'
 import { ItemEditor, SectionSettings } from './ItemEditor.tsx'
@@ -173,33 +173,45 @@ export function PriceBoxes({ snap, section, item }: { snap: Snapshot; section: S
   )
 }
 
-/** On the menu, sold out for now, or off the menu: one tap each. */
-export function StatusSwitch({ item, onlyOut }: { item: Item; onlyOut?: boolean }) {
+/** The price column headings, shown once above a list rather than on every row. */
+export function PriceHead({ section, end }: { section: Section; end: 'tap' | 'item' }) {
+  if (section.priceLabels.length === 0) return null
+  return (
+    <div className="list-head" aria-hidden>
+      <span className="price-boxes">
+        {section.priceLabels.map((label) => (
+          <span key={label} className="price-head">
+            {label}
+          </span>
+        ))}
+      </span>
+      <span className="row-end" data-end={end} />
+    </div>
+  )
+}
+
+const STATUS_HELP = {
+  on: 'Showing on the screens',
+  out: 'Run out for now. Customers see it crossed out, or not at all: Section settings decides.',
+  off: 'Kept here, not shown on any screen',
+}
+
+/** On the menu, sold out for now, or off the menu: one tap each. The same switch everywhere. */
+export function StatusSwitch({ item, tap }: { item: Item; tap?: boolean }) {
   const set = (status: ItemStatus) =>
     void act('menu.set_status', { id: item.id, status }, (s) => ({ ...s, items: s.items.map((i) => (i.id === item.id ? { ...i, status } : i)) }))
-  if (onlyOut) {
-    return (
-      <Button small variant={item.status === 'out' ? 'danger' : 'plain'} onClick={() => set(item.status === 'out' ? 'on' : 'out')} title="Mark as run out, or back on">
-        {item.status === 'out' ? 'Sold out' : 'Run out?'}
-      </Button>
-    )
-  }
-  return (
-    <Segmented
-      ariaLabel={`${item.name}: on the menu?`}
-      value={item.status}
-      onChange={set}
-      options={[
-        { value: 'on', label: 'On', title: 'Showing on the screens' },
-        { value: 'out', label: 'Sold out', title: 'Run out for now' },
-        { value: 'off', label: 'Off', title: 'Kept here, not shown' },
-      ]}
-    />
-  )
+  const options: { value: ItemStatus; label: string; title: string }[] = [
+    { value: 'on', label: 'On', title: STATUS_HELP.on },
+    { value: 'out', label: 'Sold out', title: STATUS_HELP.out },
+  ]
+  // A beer comes off the screens by coming off its tap, so a tap has no "Off".
+  if (!tap) options.push({ value: 'off', label: 'Off', title: STATUS_HELP.off })
+  return <Segmented ariaLabel={`${item.name}: on the menu?`} value={item.status} onChange={set} options={options} />
 }
 
 function ItemList({ snap, section, items, onOpen }: { snap: Snapshot; section: Section; items: Item[]; onOpen: (id: string) => void }) {
   const [name, setName] = useState('')
+  const [deleting, setDeleting] = useState<Item | null>(null)
   const sortable = useSortable(items, (ids) => void act('menu.order_items', { ids }))
   const info = SECTION_KIND_INFO[section.kind]
   const add = async () => {
@@ -210,11 +222,25 @@ function ItemList({ snap, section, items, onOpen }: { snap: Snapshot; section: S
     // A new cocktail is looked up straight away, so its ingredients arrive by themselves.
     if (made && section.kind === 'cocktail' && snap.ai.research) void lookUp(made)
   }
+  const adder = (
+    <div className="item-add">
+      <Icon name="plus" />
+      <input className="input input-bare" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} placeholder={section.kind === 'tap' ? 'Add a beer to the list' : `Add to ${section.name}`} aria-label="Name of a new item" />
+      {name.trim() && (
+        <Button small variant="primary" onClick={() => void add()}>
+          Add
+        </Button>
+      )}
+    </div>
+  )
   return (
     <div className="items">
-      {items.length === 0 && <p className="muted items-empty">Nothing here yet. Type a name below and press Enter.</p>}
+      {adder}
+      {items.length === 0 && <p className="muted items-empty">Nothing here yet. Type a name above and press Enter.</p>}
+      {items.length > 0 && <PriceHead section={section} end="item" />}
       {sortable.items.map((item) => {
         const media = snap.media.find((m) => m.id === item.imageId)
+        const unpriced = Object.keys(item.prices).length === 0
         return (
           <div className="item-row" key={item.id} data-status={item.status} {...sortable.item(item.id)}>
             <span className="grip" {...sortable.handle(item.id)} title="Drag to reorder">
@@ -224,30 +250,35 @@ function ItemList({ snap, section, items, onOpen }: { snap: Snapshot; section: S
               {media ? <Thumb media={media} /> : <Icon name="image" />}
             </button>
             <button type="button" className="item-main" onClick={() => onOpen(item.id)}>
-              <b>{item.name}</b>
+              <b>
+                {item.name}
+                {unpriced && item.status === 'on' && <span className="pill pill-warn">No price yet</span>}
+              </b>
               <span className="muted">{[item.maker, item.style, item.abv !== null ? `${item.abv}%` : ''].filter(Boolean).join(' · ') || item.description || `Add ${info.descriptionLabel.toLowerCase()}`}</span>
             </button>
             <PriceBoxes snap={snap} section={section} item={item} />
-            {section.kind === 'tap' ? <span className="pill">{item.tap ? `Tap ${item.tap}` : 'Not on'}</span> : <StatusSwitch item={item} />}
-            <Menu
-              label={`More for ${item.name}`}
-              items={[
-                { label: 'Edit', icon: 'sliders', onSelect: () => onOpen(item.id) },
-                { label: 'Delete', icon: 'trash', danger: true, onSelect: () => void act('menu.delete_item', { id: item.id }) },
-              ]}
-            />
+            <span className="row-end" data-end="item">
+              {section.kind === 'tap' ? <span className="pill">{item.tap ? `Tap ${item.tap}` : 'Not on'}</span> : <StatusSwitch item={item} />}
+              <Menu
+                label={`More for ${item.name}`}
+                items={[
+                  { label: 'Edit', icon: 'sliders', onSelect: () => onOpen(item.id) },
+                  { label: 'Delete', icon: 'trash', danger: true, onSelect: () => setDeleting(item) },
+                ]}
+              />
+            </span>
           </div>
         )
       })}
-      <div className="item-add">
-        <Icon name="plus" />
-        <input className="input input-bare" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void add()} placeholder={section.kind === 'tap' ? 'Add a beer to the list' : `Add to ${section.name}`} aria-label="Name of a new item" />
-        {name.trim() && (
-          <Button small variant="primary" onClick={() => void add()}>
-            Add
-          </Button>
-        )}
-      </div>
+      {deleting && (
+        <Confirm
+          title={`Delete ${deleting.name}?`}
+          body="It is removed for good. To take it off the screens but keep it, switch it Off instead."
+          action="Delete"
+          onConfirm={() => void act('menu.delete_item', { id: deleting.id })}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </div>
   )
 }

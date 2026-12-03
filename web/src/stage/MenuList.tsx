@@ -1,4 +1,4 @@
-import { type ItemRow, type Media, type MenuFit, type MenuRow, type Venue, formatPrice } from '@punters/shared'
+import { type ItemRow, type Media, type MenuFit, type MenuRow, type Venue, formatPrice, needsDecimals } from '@punters/shared'
 import type { CSSProperties } from 'react'
 import { Picture } from './Picture.tsx'
 
@@ -31,14 +31,23 @@ interface Props {
 export function MenuList({ fit, page, venue, media, photos }: Props) {
   const columns = fit.pages[page] ?? []
   if (columns.length === 0) return <div className="menu-empty">Nothing on the menu here yet</div>
-  const used = Math.max(...columns.map((c) => c.length))
-  const style = { '--rows': fit.rows, '--cols': fit.columns, '--font': fit.font, '--prices': fit.priceColumns } as CSSProperties
+  const used = Math.max(...columns.map((c, i) => c.length + (fit.blocked[i] ?? 0)))
+  // One style of price for the whole list: if any has pence, all show them.
+  const decimals = needsDecimals(
+    fit.pages.flat(2).flatMap((row) => (row.type === 'item' ? Object.values(row.item.prices) : [])),
+    venue.currency,
+  )
+  const style = { '--rows': fit.rows, '--cols': fit.columns, '--font': fit.font, '--rowh': fit.rowHeight } as CSSProperties
   return (
     <div className="menu" style={style} data-sparse={used < fit.rows * 0.7 ? '' : undefined} data-single={fit.priceColumns === 1 ? '' : undefined}>
       {columns.map((column, index) => (
         <div className="menu-col" key={index}>
+          {/* Rows left empty where the logo sits over this column. */}
+          {Array.from({ length: fit.blocked[index] ?? 0 }, (_, i) => (
+            <div className="row" key={`gap-${i}`} aria-hidden />
+          ))}
           {column.map((row) => (
-            <Row key={row.type === 'header' ? `h-${row.sectionId}` : row.item.id} row={row} fit={fit} venue={venue} media={media} photos={photos} />
+            <Row key={row.type === 'header' ? `h-${row.sectionId}` : row.item.id} row={row} fit={fit} venue={venue} media={media} photos={photos} decimals={decimals} />
           ))}
         </div>
       ))}
@@ -46,7 +55,7 @@ export function MenuList({ fit, page, venue, media, photos }: Props) {
   )
 }
 
-function Row({ row, fit, venue, media, photos }: { row: MenuRow; fit: MenuFit; venue: Venue; media: Map<string, Media>; photos: boolean }) {
+function Row({ row, fit, venue, media, photos, decimals }: { row: MenuRow; fit: MenuFit; venue: Venue; media: Map<string, Media>; photos: boolean; decimals: boolean }) {
   if (row.type === 'header') {
     return (
       <div className="row head">
@@ -90,7 +99,7 @@ function Row({ row, fit, venue, media, photos }: { row: MenuRow; fit: MenuFit; v
       ) : (
         <span className="prices">
           {labels.map((label) => (
-            <span key={label}>{item.prices[label] !== undefined ? formatPrice(item.prices[label], venue.currency, venue.locale) : ''}</span>
+            <span key={label}>{item.prices[label] !== undefined ? formatPrice(item.prices[label], venue.currency, venue.locale, decimals) : ''}</span>
           ))}
         </span>
       )}

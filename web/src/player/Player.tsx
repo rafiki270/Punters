@@ -105,7 +105,6 @@ function Pairing({ code, connected }: { code: string; connected: boolean }) {
   const groups = [code.slice(0, 4), code.slice(4)]
   return (
     <div className="tv-pair" onDoubleClick={toggleFullscreen}>
-      <div className="tv-pair-brand">Punters</div>
       <h1>Add this TV to your screens</h1>
       <div className="tv-code" aria-label={`Code ${code}`}>
         {groups.map((group, g) => (

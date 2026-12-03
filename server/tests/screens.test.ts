@@ -92,24 +92,40 @@ test('slides: add, edit, duplicate, reorder, switch off', async () => {
   await assert.rejects(t.rpc('slides.add', { screenId: screen.id, layout: 'hologram' }))
 })
 
-test('sharing slides across screens, then separating them again', async () => {
+test('sharing slides across screens keeps each screen\'s own, and separating brings them back', async () => {
   const tvB = await t.tv()
   const a = (await t.rpc('venue.get')).screens[0]
   const b = await t.rpc('screens.add', { code: tvB.feed.code })
+  const own = b.playlistId
+  await t.rpc('slides.add', { screenId: b.id, layout: 'message', config: { title: 'Only on B' } })
+
   await t.rpc('screens.share', { id: b.id, withId: a.id, mode: 'spread' })
   let snap = await t.rpc('venue.get')
   assert.equal(snap.screens.find((s: any) => s.id === b.id).playlistId, a.playlistId)
-  assert.equal(snap.playlists.length, 1, 'the unused playlist is dropped')
-  assert.equal(snap.playlists[0].mode, 'spread')
+  assert.equal(snap.playlists.find((p: any) => p.id === a.playlistId).mode, 'spread')
+  assert.ok(snap.slides.some((s: any) => s.playlistId === own && s.config.title === 'Only on B'), 'its own slides are kept')
   const feed = (await t.tv(tvB.key)).feed
   assert.deepEqual([feed.ordinal, feed.linkedCount], [1, 2])
 
   await t.rpc('screens.unshare', { id: b.id })
   snap = await t.rpc('venue.get')
-  assert.equal(snap.playlists.length, 2)
-  const mine = snap.slides.filter((s: any) => s.playlistId === snap.screens.find((x: any) => x.id === b.id).playlistId)
-  const theirs = snap.slides.filter((s: any) => s.playlistId === a.playlistId)
-  assert.deepEqual(mine.map((s: any) => s.layout), theirs.map((s: any) => s.layout))
+  assert.equal(snap.screens.find((s: any) => s.id === b.id).playlistId, own, 'back on its own slides')
+  assert.deepEqual(snap.slides.filter((s: any) => s.playlistId === own).map((s: any) => s.layout), ['menu', 'message'])
+
+  // Separating from the other side: the host keeps its slides, the follower gets its own back.
+  await t.rpc('screens.share', { id: b.id, withId: a.id, mode: 'mirror' })
+  await t.rpc('screens.unshare', { id: a.id })
+  snap = await t.rpc('venue.get')
+  assert.equal(snap.screens.find((s: any) => s.id === b.id).playlistId, own)
+
+  // Removing a screen whose slides another is showing hands them over rather than blanking it.
+  await t.rpc('screens.share', { id: b.id, withId: a.id, mode: 'mirror' })
+  const layouts = snap.slides.filter((s: any) => s.playlistId === a.playlistId).map((s: any) => s.layout)
+  await t.rpc('screens.remove', { id: a.id })
+  snap = await t.rpc('venue.get')
+  const left = snap.screens.find((s: any) => s.id === b.id)
+  assert.deepEqual(snap.slides.filter((s: any) => s.playlistId === left.playlistId).map((s: any) => s.layout), layouts)
+  assert.equal(snap.playlists.length, snap.screens.length)
 })
 
 test('pause holds the picture and resume carries on from the same place', async () => {
@@ -126,7 +142,9 @@ test('tonight: a guest photo goes up, and comes down by itself', async () => {
   const sharp = (await import('sharp')).default
   const png = await sharp({ create: { width: 800, height: 600, channels: 3, background: '#335577' } }).png().toBuffer()
   const photo = await t.rpc('media.upload', { name: 'sam.png', base64: png.toString('base64') })
-  const [a, b] = (await t.rpc('venue.get')).screens
+  const extra = await t.rpc('screens.create', { name: 'Spare' })
+  const a = (await t.rpc('venue.get')).screens[0]
+  const b = extra
 
   const [first] = await t.rpc('spotlight.show', { mediaId: photo.id, screenIds: [a.id], until: 'next', caption: 'Happy birthday Sam' })
   assert.deepEqual([first.layout, first.until, first.expiresAt, first.config.caption], ['media', 'next', null, 'Happy birthday Sam'])

@@ -52,6 +52,10 @@ export interface MenuFit {
   /** Rows sharing one column; each row is 1/rows of the column's height. */
   rows: number
   columns: number
+  /** Rows left empty at the top of each column, where the logo sits. */
+  blocked: number[]
+  /** Height of one row in stage units. */
+  rowHeight: number
   /** Name text size in stage units. */
   font: number
   twoLine: boolean
@@ -98,16 +102,43 @@ export function menuRows(sections: Section[], items: Item[]): MenuRow[] {
 }
 
 /**
- * Pour rows into columns of `capacity`, then columns into pages of `columns`.
- * A heading never sits alone at the foot of a column.
+ * A logo in a top corner covers the head of the column beneath it. Only that
+ * column gives up rows; the others use the full height.
  */
-export function flow(rows: MenuRow[], capacity: number, columns: number): MenuRow[][][] {
+export interface Corner {
+  at: 'left' | 'center' | 'right'
+  /** Height the logo takes out of the top of the list area, in stage units. */
+  height: number
+}
+
+/** Rows lost at the top of each column of a page that is `columns` wide. */
+export function blockedRows(corner: Corner | undefined, columns: number, rowHeight: number, capacity: number): number[] {
+  const blocked = Array.from({ length: columns }, () => 0)
+  if (!corner || corner.height <= 0) return blocked
+  const rows = Math.min(capacity - 1, Math.ceil(corner.height / rowHeight))
+  if (corner.at === 'left') blocked[0] = rows
+  else if (corner.at === 'right') blocked[columns - 1] = rows
+  else if (columns % 2 === 1) blocked[(columns - 1) / 2] = rows
+  else {
+    blocked[columns / 2 - 1] = rows
+    blocked[columns / 2] = rows
+  }
+  return blocked
+}
+
+/**
+ * Pour rows into columns of `capacity`, then columns into pages of `columns`.
+ * A heading never sits alone at the foot of a column. `blocked[i]` rows are
+ * left empty at the top of column `i` of every page.
+ */
+export function flow(rows: MenuRow[], capacity: number, columns: number, blocked: number[] = []): MenuRow[][][] {
   const cols: MenuRow[][] = []
   let col: MenuRow[] = []
+  const room = () => Math.max(1, capacity - (blocked[cols.length % columns] ?? 0))
   rows.forEach((row, index) => {
     const next = rows[index + 1]
-    const orphan = row.type === 'header' && next?.type === 'item' && col.length === capacity - 1 && capacity > 1
-    if (col.length >= capacity || orphan) {
+    const orphan = row.type === 'header' && next?.type === 'item' && col.length === room() - 1 && room() > 1
+    if (col.length >= room() || orphan) {
       cols.push(col)
       col = []
     }
@@ -136,6 +167,7 @@ export interface MenuFitInput {
   columns: 'auto' | 1 | 2 | 3 | 4
   twoLine: boolean
   photos: boolean
+  corner?: Corner
 }
 
 export const COLUMN_GAP = 56
@@ -143,7 +175,7 @@ const MAX_COLUMNS = 4
 const MIN_ROWS = 4
 
 export function fitMenu(input: MenuFitInput): MenuFit {
-  const { rows, area, twoLine } = input
+  const { rows, area, twoLine, corner } = input
   const priceColumns = Math.max(1, ...rows.map((r) => r.priceLabels.length))
   const hasTaps = rows.some((r) => r.type === 'item' && r.showTap)
   const m: Metrics = {
@@ -152,15 +184,16 @@ export function fitMenu(input: MenuFitInput): MenuFit {
   }
   const font = (r: number, c: number) =>
     Math.min(MAX_FONT, fontByHeight(area, r, m), fontByWidth(area, c, m, COLUMN_GAP))
+  const lay = (r: number, c: number) => flow(rows, r, c, blockedRows(corner, c, area.h / r, r))
   const candidates = input.columns === 'auto' ? [1, 2, 3, 4].filter((c) => c <= MAX_COLUMNS) : [input.columns]
+  /** Most rows per column that stay readable. */
+  const maxRows = Math.max(MIN_ROWS, Math.floor((area.h * (twoLine ? 0.37 : 0.5)) / MIN_FONT))
   /** Fewest rows per column that hold everything in `c` columns on one page. */
   const rowsNeeded = (c: number): number => {
     let r = Math.max(MIN_ROWS, Math.ceil(rows.length / c))
-    while (flow(rows, r, c).length > 1) r += 1
+    while (r <= maxRows && lay(r, c).length > 1) r += 1
     return r
   }
-  /** Most rows per column that stay readable. */
-  const maxRows = Math.max(MIN_ROWS, Math.floor((area.h * (twoLine ? 0.37 : 0.5)) / MIN_FONT))
   const readable = (c: number) => fontByWidth(area, c, m, COLUMN_GAP) >= MIN_FONT || c === 1
 
   // What auto would do: the biggest text that fits one page.
@@ -172,9 +205,13 @@ export function fitMenu(input: MenuFitInput): MenuFit {
     if (f > best.f + 0.01) best = { c, r, f }
   }
   if (best.f === 0) {
-    // Too much for one readable page: pack pages as full as readability allows.
-    const widest = [...candidates].reverse().find(readable) ?? 1
-    best = { c: widest, r: maxRows, f: font(maxRows, widest) }
+    // Too much for one readable page: as few pages as readability allows, then
+    // share the rows evenly between them rather than leaving a stub at the end.
+    const c = [...candidates].reverse().find(readable) ?? 1
+    let r = maxRows
+    const pageCount = lay(r, c).length
+    while (r > MIN_ROWS && lay(r - 1, c).length === pageCount) r -= 1
+    best = { c, r, f: font(r, c) }
   }
   const autoFont = best.f
 
@@ -188,13 +225,22 @@ export function fitMenu(input: MenuFitInput): MenuFit {
     const c = [...candidates].reverse().find((n) => fontByWidth(area, n, m, COLUMN_GAP) >= want) ?? candidates[0] ?? 1
     chosen = { c, r, f: font(r, c) }
   }
-  const pages = rows.length === 0 ? [] : flow(rows, chosen.r, chosen.c)
-  // Fewer columns may be in use than were allowed; size the text for those.
-  const columns = Math.max(1, Math.min(chosen.c, pages[0]?.length ?? 1))
+  // Fewer columns may be in use than were allowed. Lay out again for those, so
+  // the logo's corner and the text size belong to the columns actually drawn.
+  let columns = chosen.c
+  let pages = rows.length === 0 ? [] : lay(chosen.r, columns)
+  for (let guard = 0; guard < 4; guard++) {
+    const used = Math.max(1, Math.min(columns, pages[0]?.length ?? 1))
+    if (used === columns) break
+    columns = used
+    pages = lay(chosen.r, columns)
+  }
   return {
     pages,
     rows: chosen.r,
     columns,
+    blocked: blockedRows(corner, columns, area.h / chosen.r, chosen.r),
+    rowHeight: area.h / chosen.r,
     font: font(chosen.r, columns),
     twoLine,
     priceColumns,

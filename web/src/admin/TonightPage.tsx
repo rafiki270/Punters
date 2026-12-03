@@ -39,6 +39,7 @@ export function TonightPage() {
   const [screens, setScreens] = useState<string[] | null>(null)
   const [until, setUntil] = useState<'tonight' | 'next'>('tonight')
   const [solo, setSolo] = useState(false)
+  const [fit, setFit] = useState<'contain' | 'cover'>('contain')
   const [caption, setCaption] = useState('')
   const [progress, setProgress] = useState<number | null>(null)
   const [picking, setPicking] = useState(false)
@@ -49,6 +50,7 @@ export function TonightPage() {
   const fun = jobId && job.result ? job.result : snap.media.find((m) => m.id === funId)
   const chosen: Media | undefined = useFun && fun ? fun : photo
   const targets = screens ?? snap.screens.map((s) => s.id)
+  const endLabel = new Date(endOfTonight()).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   const up = snap.slides.filter((s) => s.until !== null)
 
   const take = async (files: File[]) => {
@@ -77,10 +79,11 @@ export function TonightPage() {
       until,
       expiresAt: until === 'tonight' ? endOfTonight() : undefined,
       solo,
+      fit,
       caption,
     })
     if (shown) {
-      toast(until === 'tonight' ? 'It is up, and comes down by itself at the end of the night.' : 'It is up until you put the next one on.')
+      toast(until === 'tonight' ? `It is up until ${endLabel}.` : 'It is up until you put the next one on.')
       setPhotoId(null)
       setCaption('')
     }
@@ -126,7 +129,7 @@ export function TonightPage() {
       )}
 
       <section className="card card-pad">
-        <h3 className="section-title">1. The photo</h3>
+        <h3 className="section-title">The photo</h3>
         {photo ? (
           <div className="tonight-photo">
             <img src={pickUrl(chosen ?? photo, 'md')} alt="" />
@@ -148,46 +151,46 @@ export function TonightPage() {
         <p className="muted small">Check they are happy to be on the screens before you put them up.</p>
       </section>
 
-      {photo && (
+      {photo && snap.ai.images && (
         <section className="card card-pad">
-          <h3 className="section-title">2. Have some fun with it (if you like)</h3>
-          {snap.ai.images ? (
-            <div className="fields">
-              <div className="chips">
-                {FUN.map((style) => (
-                  <button type="button" key={style.id} className="chip-btn" disabled={job.running} onClick={() => void makeFun(style.id)}>
-                    {style.name}
-                  </button>
-                ))}
-              </div>
-              <div className="row-gap">
-                <input className="input tonight-idea" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Or say what you want: “as a medieval knight”" />
-                <Button disabled={!custom.trim() || job.running} onClick={() => void makeFun('custom')}>
-                  Try it
-                </Button>
-              </div>
-              {job.running && <p className="muted"><span className="spin" /> Making it. This takes up to a minute.</p>}
-              {job.failed && <p className="error-text">{job.failed}</p>}
-              {fun && (
-                <Segmented
-                  value={useFun ? 'fun' : 'plain'}
-                  onChange={(v) => setUseFun(v === 'fun')}
-                  options={[
-                    { value: 'plain', label: 'Use the photo as it is' },
-                    { value: 'fun', label: 'Use the fun one' },
-                  ]}
-                />
-              )}
+          <h3 className="section-title">Have some fun with it, if they are up for it</h3>
+          <div className="fields">
+            <div className="chips">
+              {FUN.map((style) => (
+                <button type="button" key={style.id} className="chip-btn" disabled={job.running} onClick={() => void makeFun(style.id)}>
+                  {style.name}
+                </button>
+              ))}
             </div>
-          ) : (
-            <p className="muted">Fun styles need an image AI key. Add one in Settings. The photo can go up as it is.</p>
-          )}
+            <div className="row-gap">
+              <input className="input tonight-idea" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="Or say what you want: “as a medieval knight”" />
+              <Button disabled={!custom.trim() || job.running} onClick={() => void makeFun('custom')}>
+                Try it
+              </Button>
+            </div>
+            {job.running && (
+              <p className="muted row-gap">
+                <span className="spin" /> Making it. This takes up to a minute.
+              </p>
+            )}
+            {job.failed && <p className="error-text">{job.failed}</p>}
+            {fun && (
+              <Segmented
+                value={useFun ? 'fun' : 'plain'}
+                onChange={(v) => setUseFun(v === 'fun')}
+                options={[
+                  { value: 'plain', label: 'Use the photo as it is' },
+                  { value: 'fun', label: 'Use the fun one' },
+                ]}
+              />
+            )}
+          </div>
         </section>
       )}
 
       {photo && (
         <section className="card card-pad">
-          <h3 className="section-title">3. Where and for how long</h3>
+          <h3 className="section-title">Where and for how long</h3>
           <div className="fields">
             <Field label="Which screens">
               <div className="chips">
@@ -203,7 +206,7 @@ export function TonightPage() {
                 value={until}
                 onChange={setUntil}
                 options={[
-                  { value: 'tonight', label: 'Just for tonight' },
+                  { value: 'tonight', label: `Just for tonight (until ${endLabel})` },
                   { value: 'next', label: 'Until the next one' },
                 ]}
               />
@@ -215,6 +218,16 @@ export function TonightPage() {
                 options={[
                   { value: 'join', label: 'Takes turns with the menu' },
                   { value: 'solo', label: 'Only this' },
+                ]}
+              />
+            </Field>
+            <Field label="The photo on the TV">
+              <Segmented
+                value={fit}
+                onChange={setFit}
+                options={[
+                  { value: 'contain', label: 'Show all of it', title: 'The whole photo, with a border where the shapes differ' },
+                  { value: 'cover', label: 'Fill the screen', title: 'Fills the TV. The edges of the photo are cropped.' },
                 ]}
               />
             </Field>

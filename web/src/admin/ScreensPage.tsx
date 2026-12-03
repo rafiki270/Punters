@@ -1,6 +1,7 @@
 import { type Screen, type Snapshot, isPortrait } from '@punters/shared'
-import { useEffect, useState } from 'react'
-import { rpc } from '../lib/api.ts'
+import { useState } from 'react'
+import { useTvAddresses } from '../lib/address.ts'
+import { navigate } from '../lib/router.ts'
 import { act, toast, useVenue } from '../lib/store.ts'
 import { Icon } from '../ui/icons.tsx'
 import { Button, Dialog } from '../ui/kit.tsx'
@@ -111,29 +112,27 @@ export function ScreensPage() {
 
 async function identify() {
   const result = await act<{ identified: number }>('screens.identify', {})
-  if (result) toast(result.identified === 0 ? 'No TVs are switched on to answer.' : `Look up: ${result.identified === 1 ? 'the TV is' : `${result.identified} TVs are`} showing their number.`)
-}
-
-/** Where a TV should point its browser. */
-function useTvAddress(): string {
-  const [address, setAddress] = useState(`${location.origin}/tv`)
-  useEffect(() => {
-    // On the venue's own server, offer the network address rather than "localhost".
-    if (!['localhost', '127.0.0.1'].includes(location.hostname)) return
-    void rpc<{ addresses: string[] }>('system.info').then((info) => info.addresses[0] && setAddress(`${info.addresses[0]}/tv`)).catch(() => undefined)
-  }, [])
-  return address
+  if (result) toast(result.identified === 0 ? 'No TVs are connected yet.' : `Look up: ${result.identified === 1 ? 'the TV is' : `${result.identified} TVs are`} showing their number.`)
 }
 
 function FirstScreen({ snap, onAdd }: { snap: Snapshot; onAdd: () => void }) {
-  const address = useTvAddress()
+  const [address] = useTvAddresses()
+  const empty = snap.items.length === 0
   return (
     <div className="first">
       <h1>Put your menu on a TV</h1>
+      {empty && (
+        <div className="banner">
+          <span>Your menu is empty. Add a few things first, so the TV has something to show.</span>
+          <Button small onClick={() => navigate('/menu')}>
+            Go to Menu
+          </Button>
+        </div>
+      )}
       <ol className="steps">
         <li>
           <b>On the TV, open this address</b>
-          <span className="address">{address.replace(/^https?:\/\//, '')}</span>
+          <span className="address">{address}</span>
           <span className="muted">Any browser will do: a smart TV, a stick, or a computer plugged into the TV.</span>
         </li>
         <li>
@@ -142,7 +141,7 @@ function FirstScreen({ snap, onAdd }: { snap: Snapshot; onAdd: () => void }) {
         </li>
         <li>
           <b>Type the code here</b>
-          <span className="muted">Your menu appears on the TV straight away.</span>
+          <span className="muted">{empty ? 'The TV starts showing your menu as you fill it in.' : 'Your menu appears on the TV straight away.'}</span>
         </li>
       </ol>
       <div className="row-gap">
@@ -158,11 +157,12 @@ function FirstScreen({ snap, onAdd }: { snap: Snapshot; onAdd: () => void }) {
 
 function AddTv({ snap, screenId, onClose }: { snap: Snapshot; screenId?: string; onClose: () => void }) {
   const [code, setCode] = useState('')
-  const [target, setTarget] = useState(screenId ?? '')
-  const [busy, setBusy] = useState(false)
-  const address = useTvAddress()
-  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
   const planned = snap.screens.filter((s) => !s.paired)
+  // A screen planned and waiting for its TV is the likeliest place for a new TV to go.
+  const [target, setTarget] = useState(screenId ?? planned[0]?.id ?? '')
+  const [busy, setBusy] = useState(false)
+  const [address] = useTvAddresses()
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8)
   const submit = async (input: { code?: string; tvId?: string }) => {
     setBusy(true)
     const added = await act<Screen>('screens.add', { ...input, screenId: target || undefined })
@@ -184,7 +184,7 @@ function AddTv({ snap, screenId, onClose }: { snap: Snapshot; screenId?: string;
     >
       <div className="fields">
         <p className="muted">
-          On the TV, open <b className="code-inline">{address.replace(/^https?:\/\//, '')}</b>. Type the code it shows.
+          On the TV, open <b className="code-inline">{address}</b>. Type the code it shows.
         </p>
         <input
           className="code-input"
@@ -214,12 +214,12 @@ function AddTv({ snap, screenId, onClose }: { snap: Snapshot; screenId?: string;
           <label className="field">
             <span className="field-label">Which screen is it?</span>
             <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
-              <option value="">A new screen</option>
               {planned.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name} (planned, no TV yet)
                 </option>
               ))}
+              <option value="">A new screen</option>
             </select>
           </label>
         )}

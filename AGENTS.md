@@ -30,6 +30,9 @@
 - **Words on screen are for a bar manager.** No jargon, no filler, no exclamation
   marks. Say what a control does. If a sentence could be deleted without loss,
   delete it.
+- **The look is tried before it is shown.** Changes on the Look page stay in the
+  preview until the user presses "Put it on the screens". Everything else in the
+  admin saves as it is changed, with no Save button.
 - **Identity.** When hosted sign-in is built it uses UnlikeOtherAI (UOA) as the only
   store of people, organisations and teams. This product keeps a UOA reference on a
   venue (`org_ref`, `team_ref`) and nothing else about a person.

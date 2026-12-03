@@ -4,7 +4,7 @@ import { fetchImage } from '../ai/references.ts'
 import { UserError } from '../errors.ts'
 import { drawBackground } from '../media/effects.ts'
 import { editImage, ingestImage } from '../media/pipeline.ts'
-import { deleteMedia, getMedia, mediaUsage, renameMedia, variantPath } from '../store/media.ts'
+import { deleteMedia, getMedia, mediaUsage, renameMedia, replaceUses, variantPath } from '../store/media.ts'
 import { getVenue, updateVenue } from '../store/venue.ts'
 import { defineOp } from './registry.ts'
 
@@ -21,6 +21,14 @@ defineOp({
   input: z.object({ id: z.string() }),
   readOnly: true,
   run: ({ app, venueId }, { id }) => ({ usedIn: mediaUsage(app.db, venueId, id) }),
+})
+
+defineOp({
+  name: 'media.replace_uses',
+  summary:
+    'Uses one picture everywhere another is used: item photos, the logo, the background and slides. For putting a cropped or improved copy in place of its original. Both pictures stay in the library.',
+  input: z.object({ fromId: z.string(), toId: z.string() }),
+  run: ({ app, venueId }, { fromId, toId }) => ({ replaced: replaceUses(app.db, venueId, fromId, toId) }),
 })
 
 defineOp({

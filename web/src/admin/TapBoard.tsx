@@ -2,7 +2,7 @@ import type { Item, Section, Snapshot } from '@punters/shared'
 import { type CSSProperties, useMemo, useRef, useState } from 'react'
 import { act } from '../lib/store.ts'
 import { Button } from '../ui/kit.tsx'
-import { PriceBoxes, StatusSwitch } from './MenuPage.tsx'
+import { PriceBoxes, PriceHead, StatusSwitch } from './MenuPage.tsx'
 
 interface Props {
   snap: Snapshot
@@ -31,25 +31,30 @@ export function TapBoard({ snap, section, items, onOpen }: Props) {
       </div>
     )
   }
+  const half = Math.ceil(section.taps / 2)
   return (
     // Taps read down the first column and then down the second, like the bar itself.
-    <div className="taps" style={{ '--half': Math.ceil(section.taps / 2) } as CSSProperties}>
-      {Array.from({ length: section.taps }, (_, i) => i + 1).map((tap) => {
+    <div className="taps" style={{ '--half': half + 1 } as CSSProperties}>
+      {Array.from({ length: section.taps }, (_, i) => i + 1).flatMap((tap) => {
         const beer = byTap.get(tap)
-        return (
+        const row = (
           <div className="tap-row" key={tap} data-empty={beer ? undefined : ''} data-status={beer?.status}>
             <b className="tap-number">{tap}</b>
             <BeerPicker section={section} items={items} tap={tap} current={beer} />
             {beer && (
               <>
                 <PriceBoxes snap={snap} section={section} item={beer} />
-                <StatusSwitch item={beer} onlyOut />
-                <Button small variant="quiet" icon="sliders" aria-label={`Edit ${beer.name}`} title="Edit this beer" onClick={() => onOpen(beer.id)} />
-                <Button small variant="quiet" icon="close" aria-label={`Take ${beer.name} off tap ${tap}`} title="Take it off this tap" onClick={() => void act('taps.clear', { sectionId: section.id, tap })} />
+                <span className="row-end" data-end="tap">
+                  <StatusSwitch item={beer} tap />
+                  <Button small variant="quiet" icon="sliders" className="tap-edit" aria-label={`Edit ${beer.name}`} title="Edit this beer" onClick={() => onOpen(beer.id)} />
+                  <Button small variant="quiet" icon="close" aria-label={`Take ${beer.name} off tap ${tap}`} title="Take it off this tap" onClick={() => void act('taps.clear', { sectionId: section.id, tap })} />
+                </span>
               </>
             )}
           </div>
         )
+        // One row of price headings at the top of each column.
+        return tap === 1 || tap === half + 1 ? [<PriceHead key={`head-${tap}`} section={section} end="tap" />, row] : [row]
       })}
     </div>
   )

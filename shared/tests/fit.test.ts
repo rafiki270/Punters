@@ -60,6 +60,33 @@ test('no column ever holds more rows than its capacity', () => {
   }
 })
 
+test('a top-corner logo takes rows from the column under it and from no other', () => {
+  const look = { ...DEFAULT_LOOK, logoId: 'logo', logoPosition: 'top-right' as const, logoSize: 'l' as const }
+  const plain = fitMenuSlide(menu(), { sections: [taps], items: beers(34), portrait: false })
+  const fit = fitMenuSlide(menu(), { sections: [taps], items: beers(34), portrait: false, look })
+  assert.equal(fit.pages.length, 1)
+  assert.equal(fit.columns, 3)
+  assert.deepEqual(fit.blocked.map((n) => n > 0), [false, false, true])
+  const [first, , last] = fit.pages[0]!
+  assert.ok(last!.length + fit.blocked[2]! <= fit.rows)
+  assert.ok(first!.length > last!.length, 'the free columns hold more')
+  assert.ok(fit.font >= plain.font * 0.9, 'the text barely shrinks, because no band is lost across the top')
+  // A logo over the pictures takes nothing from the menu beside them.
+  const beside = slide('s', { layout: 'menu-media', config: { side: 'right', pictures: [{}] } })
+  const frames = buildFrames([beside], { sections: [taps], items: beers(10), portrait: false, look })
+  assert.deepEqual(frames[0]!.menu!.blocked.filter((n) => n > 0), [])
+})
+
+test('pages share the rows evenly instead of leaving a stub', () => {
+  const look = { ...DEFAULT_LOOK, dots: true }
+  const config = slideConfig('menu-media', { side: 'right', share: 50, pictures: [{}] })
+  const split = { share: 50, side: 'right' as const }
+  const fit = fitMenuSlide(config, { sections: [cocktails], items: many(46, 'cocktails', () => ({ description: 'Gin, lemon, sugar' })), portrait: false, look }, split)
+  assert.ok(fit.pages.length > 1)
+  const counts = fit.pages.map((page) => page.flat().filter((r) => r.type === 'item').length)
+  assert.ok(Math.max(...counts) - Math.min(...counts) <= fit.columns + 1, `uneven: ${counts}`)
+})
+
 test('more than fits one readable page turns into pages', () => {
   const fit = fitMenuSlide(menu(), { sections: [taps], items: beers(140), portrait: false })
   assert.ok(fit.pages.length > 1)

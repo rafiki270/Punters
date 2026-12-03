@@ -9,16 +9,15 @@ import { CropDialog, EnhanceDialog, ReformatDialog } from './MediaTools.tsx'
 
 type Filter = 'all' | 'pictures' | 'videos' | 'made'
 
-const SOURCE_LABEL: Record<Media['source'], string> = {
-  upload: 'Uploaded',
-  edit: 'Cropped or resized here',
-  enhance: 'Made to look better here',
-  reformat: 'Reshaped here',
+/** How a picture made here came about. Plain uploads need no note. */
+const SOURCE_LABEL: Partial<Record<Media['source'], string>> = {
+  edit: 'Cropped or resized',
+  enhance: 'Made to look better',
+  reformat: 'Reshaped',
   generate: 'Generated here',
-  fun: 'Fun version made here',
+  fun: 'Fun version',
 }
 
-const kb = (bytes: number) => (bytes > 900_000 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
 
 export function MediaPage() {
   const snap = useVenue()
@@ -62,7 +61,7 @@ export function MediaPage() {
                 { value: 'all', label: `All (${snap.media.length})` },
                 { value: 'pictures', label: 'Pictures' },
                 { value: 'videos', label: 'Videos' },
-                { value: 'made', label: 'Made here' },
+                { value: 'made', label: 'Edited copies' },
               ]}
             />
             <input className="input" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -95,10 +94,12 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
   useEffect(() => {
     void rpc<{ usedIn: string[] }>('media.usage', { id: media.id }).then((r) => setUsedIn(r.usedIn)).catch(() => setUsedIn([]))
   }, [media.id, snap.slides, snap.items, snap.venue.look])
-  const thumb = media.variants.find((v) => v.label === 'thumb')
-  const tv = media.variants.find((v) => v.label === 'lg') ?? media.variants.find((v) => v.label === 'md')
   const image = media.kind === 'image'
   const parent = snap.media.find((m) => m.id === media.parentId)
+  const source = SOURCE_LABEL[media.source]
+  const used = usedIn !== null && usedIn.length > 0
+  /** Puts a copy made here in every place the original is used. */
+  const useInstead = (copy: Media) => void act('media.replace_uses', { fromId: media.id, toId: copy.id }).then((ok) => ok && toast('The new one is now used in place of the original.'))
   const asLogo = async () => {
     setBusy(true)
     const result = await act<{ notes: string[] }>('look.set_logo', { mediaId: media.id })
@@ -120,24 +121,22 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
             <span>
               {media.width} × {media.height} pixels{media.durationSec ? ` · ${Math.round(media.durationSec)} seconds` : ''}
             </span>
-            <span>
-              Original {kb(media.bytes)}
-              {thumb && tv ? `. Loads as ${kb(thumb.bytes)} in lists and ${kb(tv.bytes)} on a TV.` : ''}
-            </span>
-            <span>
-              {SOURCE_LABEL[media.source]}
-              {parent ? ` from “${parent.name}”` : ''}
-            </span>
-            <span>{usedIn === null ? '' : usedIn.length === 0 ? 'Not used anywhere yet.' : `Used in: ${usedIn.join(', ')}.`}</span>
+            {source && (
+              <span>
+                {source}
+                {parent ? ` from “${parent.name}”` : ''}
+              </span>
+            )}
+            <span>{usedIn === null ? '' : used ? `Used in: ${usedIn.join(', ')}.` : 'Not used anywhere yet.'}</span>
           </div>
           {image && (
             <div className="tool-list">
               <Button icon="crop" onClick={() => setTool('crop')}>Crop and resize</Button>
               <Button icon="wand" onClick={() => setTool('enhance')}>Make it look better</Button>
-              <Button icon="rotate" onClick={() => setTool('reformat')}>
+              <Button icon="shapes" onClick={() => setTool('reformat')}>
                 Make a {media.width >= media.height ? 'portrait' : 'landscape'} version
               </Button>
-              <Button icon="sparkle" busy={busy} onClick={() => void asLogo()}>Use as your logo</Button>
+              <Button icon="check" busy={busy} onClick={() => void asLogo()}>Use as your logo</Button>
               <Button icon="palette" onClick={() => void act('look.update', { backgroundId: media.id }).then(() => toast('It is now the background of your screens.'))}>
                 Use as the background
               </Button>
@@ -153,8 +152,8 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
           </div>
         </div>
       </div>
-      {tool === 'crop' && <CropDialog media={media} onClose={() => setTool(null)} />}
-      {tool === 'enhance' && <EnhanceDialog snap={snap} media={media} onClose={() => setTool(null)} />}
+      {tool === 'crop' && <CropDialog media={media} onUse={used ? useInstead : undefined} onClose={() => setTool(null)} />}
+      {tool === 'enhance' && <EnhanceDialog snap={snap} media={media} onUse={used ? useInstead : undefined} useLabel="Use it in place of the original" onClose={() => setTool(null)} />}
       {tool === 'reformat' && <ReformatDialog snap={snap} media={media} onClose={() => setTool(null)} />}
       {tool === 'delete' && (
         <Confirm

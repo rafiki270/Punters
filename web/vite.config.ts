@@ -10,7 +10,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': { target: server, changeOrigin: true },
-      '/media': { target: server, changeOrigin: true },
+      '/files': { target: server, changeOrigin: true },
       '/mcp': { target: server, changeOrigin: true },
     },
   },

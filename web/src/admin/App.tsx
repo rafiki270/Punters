@@ -4,7 +4,7 @@ import { login } from '../lib/api.ts'
 import { navigate, usePath } from '../lib/router.ts'
 import { act, connect, reload, useStore } from '../lib/store.ts'
 import { Icon, type IconName } from '../ui/icons.tsx'
-import { Button, Input } from '../ui/kit.tsx'
+import { Button } from '../ui/kit.tsx'
 import '../stage/fonts.ts'
 import '../ui/ui.css'
 import './admin.css'
@@ -127,8 +127,9 @@ function Welcome() {
 }
 
 function Passcode() {
+  const [passcode, setPasscode] = useState('')
   const [error, setError] = useState('')
-  const submit = async (passcode: string) => {
+  const submit = async () => {
     try {
       await login(passcode)
       connect()
@@ -142,9 +143,11 @@ function Passcode() {
       <div className="welcome-card">
         <b className="welcome-brand">Punters</b>
         <h1>Enter the passcode</h1>
-        <Input value="" onCommit={(v) => void submit(v)} placeholder="Passcode" autoFocus ariaLabel="Passcode" />
+        <input className="input" type="password" value={passcode} onChange={(e) => setPasscode(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void submit()} placeholder="Passcode" autoFocus aria-label="Passcode" />
         {error && <p className="error-text">{error}</p>}
-        <p className="muted small">Press Enter to continue.</p>
+        <Button variant="primary" disabled={!passcode} onClick={() => void submit()}>
+          Continue
+        </Button>
       </div>
     </div>
   )

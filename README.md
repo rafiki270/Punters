@@ -25,7 +25,7 @@ branch (tag `v1-archive`). What v2 has to be is written down in
   the TV, on the same clock. Plan a wall of screens and watch it before a single
   TV is connected.
 - **15 designs, 16 layouts.** Change any colour or font with a click and watch
-  your real menu change.
+  your real menu change. Nothing reaches the TVs until you say so.
 - **Pictures that load fast.** Every upload is kept once and shrunk copies are made
   for lists and screens. Crop, resize and reshape them in the library.
 - **Tonight.** Take a photo of a customer and put it on the screens for the
@@ -37,6 +37,20 @@ generate a photo of it, improve your food photos while keeping them truthful,
 rearrange a poster from landscape to portrait, and generate backgrounds. Without
 keys, the photo touch-up, reshaping and ready-made backgrounds still work on your
 own machine.
+
+## What it looks like
+
+A TV showing 34 beers on one screen, sized to fit:
+
+![A TV showing a 34-tap beer list in three columns](docs/screenshots/tv-34-taps.jpg)
+
+The wall of screens in the admin, each one a live picture of its TV:
+
+![The Screens page with three screens](docs/screenshots/screens.jpg)
+
+The tap board:
+
+![The tap board with 34 taps in two columns](docs/screenshots/tap-board.jpg)
 
 ## Run it
 

@@ -109,17 +109,19 @@ defineOp({
 defineOp({
   name: 'look.set_logo',
   summary:
-    'Makes a picture from the library the venue logo. It is first made ready for a TV: empty space trimmed, oversized files shrunk, transparency kept. Returns notes on what was done and anything to know (too small, solid background).',
-  input: z.object({ mediaId: z.string() }),
-  run: async ({ app, venueId }, { mediaId }) => {
+    'Makes a picture from the library the venue logo. It is first made ready for a TV: empty space trimmed, oversized files shrunk, transparency kept. Returns the prepared logo and notes on what was done and anything to know (too small, solid background). With use false it only prepares the logo, for setting later with look.update.',
+  input: z.object({ mediaId: z.string(), use: z.boolean().optional() }),
+  run: async ({ app, venueId }, { mediaId, use }) => {
     const media = getMedia(app.db, venueId, mediaId)
     if (media.kind !== 'image') throw new UserError('A logo has to be a picture.')
     const source = variantPath(venueId, media, 'orig')
     if (!source) throw new UserError('The original of that picture is missing.')
     const prepared = await prepareLogo(source)
     const logo = await ingestImage(app.db, venueId, prepared.data, { name: `${media.name} (logo)`, source: 'edit', parentId: media.id, meta: { for: 'logo' } })
-    const venue = getVenue(app.db, venueId)
-    updateVenue(app.db, venueId, { look: { ...venue.look, logoId: logo.id, logoPosition: venue.look.logoPosition === 'none' ? 'top-right' : venue.look.logoPosition } })
+    if (use !== false) {
+      const venue = getVenue(app.db, venueId)
+      updateVenue(app.db, venueId, { look: { ...venue.look, logoId: logo.id, logoPosition: venue.look.logoPosition === 'none' ? 'top-right' : venue.look.logoPosition } })
+    }
     return { logo, notes: prepared.notes }
   },
 })

@@ -8,6 +8,7 @@ import {
   STAGE_LONG,
   STAGE_SHORT,
   formatPrice,
+  needsDecimals,
 } from '@punters/shared'
 import type { CSSProperties } from 'react'
 import { MenuList } from './MenuList.tsx'
@@ -82,6 +83,7 @@ export function CardsSlide(props: LayoutProps & { config: ConfigOf['cards'] }) {
   // Card text scales with the card: more cards across, smaller words.
   const cardFont = Math.max(15, Math.min(34, (((portrait ? STAGE_SHORT : STAGE_LONG) - 88) / fit.columns) * 0.085))
   const style = { '--cols': fit.columns, '--rows': fit.rowsPerPage, '--card-font': cardFont } as CSSProperties
+  const decimals = needsDecimals(fit.pages.flat().flatMap((item) => Object.values(item.prices).slice(0, 1)), venue.currency)
   return (
     <div className="s-pad">
       <Title text={config.title} />
@@ -92,14 +94,19 @@ export function CardsSlide(props: LayoutProps & { config: ConfigOf['cards'] }) {
           <div className="cards" style={style}>
             {page.map((item) => {
               const price = Object.values(item.prices)[0]
+              const photo = item.imageId ? props.media.get(item.imageId) : undefined
+              const detail = item.description || [item.maker, item.style].filter(Boolean).join(' · ')
               return (
-                <div className={`card${item.status === 'out' ? ' sold' : ''}`} key={item.id}>
-                  <div className="area">
-                    <Picture media={item.imageId ? props.media.get(item.imageId) : undefined} fit="cover" want={props.small ? 'thumb' : 'sm'} play={false} />
-                  </div>
+                <div className={`card${photo ? '' : ' card-plain'}${item.status === 'out' ? ' sold' : ''}`} key={item.id}>
+                  {photo && (
+                    <div className="area">
+                      <Picture media={photo} fit="cover" want={props.small ? 'thumb' : 'sm'} play={false} />
+                    </div>
+                  )}
                   <div className="card-text">
                     <span className="card-name">{item.name}</span>
-                    {price !== undefined && <span className="card-price">{formatPrice(price, venue.currency, venue.locale)}</span>}
+                    {!photo && detail && <span className="card-desc">{detail}</span>}
+                    {price !== undefined && <span className="card-price">{formatPrice(price, venue.currency, venue.locale, decimals)}</span>}
                   </div>
                 </div>
               )
@@ -129,7 +136,7 @@ export function FeatureSlide(props: LayoutProps & { config: ConfigOf['feature'] 
           {Object.entries(item.prices).map(([label, amount]) => (
             <div className="feature-price" key={label}>
               {label && <small>{label}</small>}
-              {formatPrice(amount, venue.currency, venue.locale)}
+              {formatPrice(amount, venue.currency, venue.locale, needsDecimals(Object.values(item.prices), venue.currency))}
             </div>
           ))}
         </div>

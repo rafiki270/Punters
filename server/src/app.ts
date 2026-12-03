@@ -177,11 +177,12 @@ export async function buildServer(options: { dbFile?: string } = {}): Promise<Se
   // ---------- Files ----------
 
   fs.mkdirSync(mediaDir(), { recursive: true })
-  await http.register(staticFiles, { root: mediaDir(), prefix: '/media/', immutable: true, maxAge: '365d', decorateReply: false })
+  // Stored pictures. Not under /media, which is a page of the admin.
+  await http.register(staticFiles, { root: mediaDir(), prefix: '/files/', immutable: true, maxAge: '365d', decorateReply: false })
   if (fs.existsSync(config.webDir)) {
     await http.register(staticFiles, { root: config.webDir, prefix: '/', wildcard: false })
     http.setNotFoundHandler((request: FastifyRequest, reply: FastifyReply) => {
-      if (request.url.startsWith('/api/') || request.url.startsWith('/media/') || request.url.startsWith('/mcp')) {
+      if (request.url.startsWith('/api/') || request.url.startsWith('/files/') || request.url.startsWith('/mcp')) {
         return reply.status(404).send({ ok: false, error: 'Not found.' })
       }
       return reply.sendFile('index.html')

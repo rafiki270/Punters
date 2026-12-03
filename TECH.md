@@ -33,7 +33,7 @@ Settings are environment variables, all optional: see `.env.example`.
 ### 1. One operation registry, two doors
 
 Everything the product can do is an operation: a name, a one-line summary, a Zod
-input schema and a function (`server/src/ops/`). There are 57.
+input schema and a function (`server/src/ops/`). There are 58.
 
 - The admin calls `POST /api/rpc/<name>` with JSON.
 - Agents call the same operations as MCP tools at `/mcp` (`menu.add_item` is the
@@ -84,11 +84,17 @@ components for the wall, the simulator, thumbnails, the layout picker and the sl
 editor, driven by the same `usePlayback` hook on the same clock. A preview is not a
 mock-up of the TV; it is the TV.
 
+A list steps around a logo in a top corner: only the column under the logo gives up
+rows (`menuCorner` in `frames.ts`), so no band is lost across the whole screen. When
+a list has to run to several pages, the rows are shared evenly between them.
+
 ### 5. Screens and TVs are separate
 
 A **screen** is a place on the wall with its slides. A **TV** (`device`) is a browser
 window that opened `/tv`. A screen can exist with no TV, which is how a wall is
-planned and simulated first. A TV with no screen shows an eight-character code;
+planned and simulated first. A screen that shows another screen's slides keeps its
+own (`own_playlist_id`) and gets them back when the two are separated. A TV with no
+screen shows an eight-character code;
 `screens.add` pairs it, `screens.release` unpairs it and gives it a new code. The
 TV's key is kept in a ten-year cookie and in local storage. The last feed is cached
 on the TV, so a TV that restarts with no network still shows its menu.
@@ -97,7 +103,7 @@ on the TV, so a TV that restarts with no network still shows its menu.
 
 Every upload is kept as it is and as WebP copies whose longest side is 320, 640,
 1280 and 2560 px (never enlarged, transparency kept), under
-`data/media/<venue>/<id>/`, served with immutable cache headers. Lists load the
+`data/media/<venue>/<id>/`, served from `/files/` with immutable cache headers. Lists load the
 320 px copy; TVs load the copy that fits. Edits (crop, turn, resize), enhancements,
 reshaping and generated pictures are saved as new pictures linked to their source.
 Uploads stream to disk; nothing large is held in memory.
@@ -151,7 +157,7 @@ column.
 | `ALL /mcp` | MCP endpoint |
 | `POST /api/tv/hello`, `GET /api/tv/feed`, `GET /api/tv/events` | a TV introducing itself, fetching what to show, and listening |
 | `GET /api/session`, `POST /api/login`, `POST /api/logout` | passcode (self-hosted) |
-| `GET /media/...` | stored pictures |
+| `GET /files/...` | stored pictures |
 | `GET /api/health` | health check |
 
 ## Operations
@@ -165,7 +171,8 @@ column.
 `screens.share`, `screens.unshare`, `screens.next`, `screens.back`, `screens.pause` ·
 `slides.add`, `slides.update`, `slides.duplicate`, `slides.delete`, `slides.order` ·
 `spotlight.show`, `spotlight.clear` · `media.rename`, `media.usage`, `media.delete`,
-`media.edit`, `media.import_url`, `media.upload`, `media.draw_background` ·
+`media.edit`, `media.replace_uses`, `media.import_url`, `media.upload`,
+`media.draw_background` ·
 `ai.status`, `ai.configure`, `ai.research_item`, `ai.generate_item_photo`,
 `ai.enhance_photo`, `ai.reformat`, `ai.generate_background`, `ai.fun_photo` ·
 `system.info`, `system.set_passcode`, `tokens.create`, `tokens.list`,

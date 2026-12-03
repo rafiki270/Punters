@@ -99,3 +99,25 @@ export function deleteMedia(db: Db, venueId: string, mediaId: string): void {
   })
   fs.rmSync(mediaFolder(venueId, mediaId), { recursive: true, force: true })
 }
+
+/** Points everything that used one picture at another: item photos, the logo, the background and slides. */
+export function replaceUses(db: Db, venueId: string, fromId: string, toId: string): number {
+  getMedia(db, venueId, fromId)
+  getMedia(db, venueId, toId)
+  let changed = 0
+  db.tx(() => {
+    changed += listItems(db, venueId).filter((i) => i.imageId === fromId).length
+    db.run('UPDATE item SET image_id = ? WHERE image_id = ? AND venue_id = ?', toId, fromId, venueId)
+    const look = { ...getVenue(db, venueId).look }
+    if (look.logoId === fromId) [look.logoId, changed] = [toId, changed + 1]
+    if (look.backgroundId === fromId) [look.backgroundId, changed] = [toId, changed + 1]
+    db.run('UPDATE venue SET look = ? WHERE id = ?', JSON.stringify(look), venueId)
+    for (const slide of listSlides(db, venueId)) {
+      if (!slidePictureIds(slide).includes(fromId)) continue
+      const pictures = (slide.config.pictures as Picture[]).map((p) => (p.id === fromId ? { ...p, id: toId } : p))
+      db.run('UPDATE slide SET config = ? WHERE id = ?', JSON.stringify({ ...slide.config, pictures }), slide.id)
+      changed += 1
+    }
+  })
+  return changed
+}

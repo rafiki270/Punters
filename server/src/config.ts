@@ -12,7 +12,8 @@ export const config = {
   mode: (env.PUNTERS_MODE === 'hosted' ? 'hosted' : 'selfhosted') as Mode,
   port: Number(env.PORT ?? 4400),
   host: env.HOST ?? '0.0.0.0',
-  dataDir: path.resolve(env.PUNTERS_DATA ?? './data'),
+  // Beside the code by default, wherever the server is started from.
+  dataDir: path.resolve(env.PUNTERS_DATA ?? path.join(import.meta.dirname, '../../data')),
   /** Built web app, served by this process when present. */
   webDir: path.resolve(env.PUNTERS_WEB ?? path.join(import.meta.dirname, '../../web/dist')),
   /** Largest upload accepted, in megabytes. */

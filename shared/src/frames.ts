@@ -9,6 +9,7 @@ import type { Item, Look, Screen, Section, Slide } from './types.ts'
 import {
   type Area,
   type CardsFit,
+  type Corner,
   type MenuFit,
   STAGE_PAD,
   TITLE_H,
@@ -28,25 +29,6 @@ export interface FrameContext {
   look?: Look
 }
 
-/** Whether a screen is taller than it is wide, once any turn of the picture is allowed for. */
-export const isPortrait = (s: Pick<Screen, 'width' | 'height' | 'rotation'>): boolean =>
-  s.rotation === 90 || s.rotation === 270 ? s.width > s.height : s.height > s.width
-
-/** Logo height by size, in stage units. */
-export const LOGO_H = { s: 60, m: 88, l: 124 } as const
-/** Height kept clear for the page dots. */
-export const DOTS_H = 30
-
-/** Space the logo and page dots take from the top and bottom of a slide. */
-export function chrome(look: Look | undefined): { top: number; bottom: number } {
-  if (!look) return { top: 0, bottom: 0 }
-  const logo = look.logoId && look.logoPosition !== 'none' ? LOGO_H[look.logoSize] + 14 : 0
-  return {
-    top: look.logoPosition.startsWith('top') ? logo : 0,
-    bottom: Math.max(look.logoPosition.startsWith('bottom') ? logo : 0, look.dots ? DOTS_H : 0),
-  }
-}
-
 export interface Frame {
   slide: Slide
   /** Zero-based page within the slide. */
@@ -57,37 +39,97 @@ export interface Frame {
   cards?: CardsFit
 }
 
+/** Whether a screen is taller than it is wide, once any turn of the picture is allowed for. */
+export const isPortrait = (s: Pick<Screen, 'width' | 'height' | 'rotation'>): boolean =>
+  s.rotation === 90 || s.rotation === 270 ? s.width > s.height : s.height > s.width
+
+/** Logo height by size, in stage units. */
+export const LOGO_H = { s: 60, m: 88, l: 124 } as const
+/** Distance of the logo from the top or bottom edge. */
+export const LOGO_INSET = 30
+/** Height kept clear for the page dots. */
+export const DOTS_H = 30
+
+const logoShown = (look: Look | undefined): look is Look => Boolean(look?.logoId && look.logoPosition !== 'none')
+
+/**
+ * Space kept clear across the whole top and bottom of a slide. A list keeps
+ * only the bottom clear and steps around a top logo instead (see `corner`).
+ */
+export function chrome(look: Look | undefined): { top: number; bottom: number } {
+  if (!look) return { top: 0, bottom: 0 }
+  const logo = logoShown(look) ? LOGO_H[look.logoSize] + 14 : 0
+  return {
+    top: look.logoPosition.startsWith('top') ? logo : 0,
+    bottom: Math.max(look.logoPosition.startsWith('bottom') ? logo : 0, look.dots ? DOTS_H : 0),
+  }
+}
+
 /** Whether the pictures of a menu-and-pictures slide sit above or below the menu. */
 export function splitsVertically(side: 'left' | 'right' | 'top' | 'bottom', portrait: boolean): boolean {
   // On a tall screen, "beside" would leave two thin strips: stack instead.
   return portrait || side === 'top' || side === 'bottom'
 }
 
+export interface Split {
+  share: number
+  side: 'left' | 'right' | 'top' | 'bottom'
+}
+
+/** Where the pictures really go on this screen. */
+export function splitSide(split: Split, portrait: boolean): Split['side'] {
+  if (portrait && split.side === 'left') return 'top'
+  if (portrait && split.side === 'right') return 'bottom'
+  return split.side
+}
+
 /** The part of the stage a menu list may use, in stage units. */
-export function menuArea(
-  portrait: boolean,
-  opts: { title: boolean; split?: { share: number; vertical: boolean }; look?: Look },
-): Area {
+export function menuArea(portrait: boolean, opts: { title: boolean; split?: Split; look?: Look }): Area {
   const stage = stageSize(portrait)
   const edge = chrome(opts.look)
   let w = stage.w - STAGE_PAD * 2
-  let h = stage.h - STAGE_PAD * 2 - edge.top - edge.bottom
+  let h = stage.h - STAGE_PAD * 2 - edge.bottom
   if (opts.split) {
     const keep = 1 - opts.split.share / 100
-    if (opts.split.vertical) h = stage.h * keep - STAGE_PAD * 2 - edge.top - edge.bottom
+    if (splitsVertically(opts.split.side, portrait)) h = stage.h * keep - STAGE_PAD * 2 - edge.bottom
     else w = stage.w * keep - STAGE_PAD * 2
   }
   if (opts.title) h -= TITLE_H
   return { w, h: Math.max(120, h) }
 }
 
-export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: { share: number; vertical: boolean }): MenuFit {
+/** The top corner of the list that the logo covers, if any. */
+export function menuCorner(portrait: boolean, opts: { title: boolean; split?: Split; look?: Look }): Corner | undefined {
+  const look = opts.look
+  if (!logoShown(look) || !look.logoPosition.startsWith('top')) return undefined
+  let at = look.logoPosition.slice(4) as Corner['at']
+  if (opts.split) {
+    const side = splitSide(opts.split, portrait)
+    // Pictures along the top carry the logo themselves.
+    if (side === 'top') return undefined
+    if (side === 'left') {
+      if (at === 'left') return undefined
+      if (at === 'center') at = 'left'
+    }
+    if (side === 'right') {
+      if (at === 'right') return undefined
+      if (at === 'center') at = 'right'
+    }
+  }
+  // The list starts below the slide margin and any title; the logo reaches down from the edge.
+  const height = LOGO_INSET + LOGO_H[look.logoSize] + 12 - STAGE_PAD - (opts.title ? TITLE_H : 0)
+  return height > 0 ? { at, height } : undefined
+}
+
+export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: Split): MenuFit {
   const sections = pickSections(ctx.sections, config.sections)
   const rows = menuRows(sections, ctx.items)
   const anyPhoto = rows.some((r) => r.type === 'item' && r.item.imageId)
+  const where = { title: config.title !== '', split, look: ctx.look }
   return fitMenu({
     rows,
-    area: menuArea(ctx.portrait, { title: config.title !== '', split, look: ctx.look }),
+    area: menuArea(ctx.portrait, where),
+    corner: menuCorner(ctx.portrait, where),
     size: config.size,
     columns: config.columns,
     twoLine: config.details,
@@ -103,7 +145,7 @@ export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
   const base = { slide, durationSec: slide.durationSec }
   if (slide.layout === 'menu' || slide.layout === 'menu-media') {
     const side = slide.layout === 'menu-media' ? configFor({ ...slide, layout: 'menu-media' }) : null
-    const split = side ? { share: side.share, vertical: splitsVertically(side.side, ctx.portrait) } : undefined
+    const split = side ? { share: side.share, side: side.side } : undefined
     const menu = fitMenuSlide(configFor({ ...slide, layout: 'menu' }), ctx, split)
     const pages = Math.max(1, menu.pages.length)
     return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, menu }))

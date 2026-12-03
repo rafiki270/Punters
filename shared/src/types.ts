@@ -178,6 +178,8 @@ export const Look = z.object({
   /** The logo sits in the same place on every slide that shows it. */
   logoPosition: z.enum(LOGO_POSITIONS),
   logoSize: z.enum(['s', 'm', 'l']),
+  /** A plate behind the logo, for a logo that would vanish into the background. */
+  logoPlate: z.enum(['none', 'dark', 'light']),
   /** Page dots at the foot of a slide that has more than one page. */
   dots: z.boolean(),
 })
@@ -197,6 +199,7 @@ export const DEFAULT_LOOK: Look = {
   logoId: null,
   logoPosition: 'top-right',
   logoSize: 'm',
+  logoPlate: 'none',
   dots: true,
 }
 

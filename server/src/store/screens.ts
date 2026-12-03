@@ -178,13 +178,14 @@ export function createScreen(db: Db, venueId: string, input: { name?: string; po
     const playlistId = createPlaylist(db, venueId)
     addSlide(db, venueId, playlistId, 'menu', {})
     db.run(
-      'INSERT INTO screen (id, venue_id, name, position, width, height, playlist_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO screen (id, venue_id, name, position, width, height, playlist_id, own_playlist_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       screenId,
       venueId,
       (input.name ?? '').trim().slice(0, 60) || `Screen ${count + 1}`,
       count,
       input.portrait ? 1080 : 1920,
       input.portrait ? 1920 : 1080,
+      playlistId,
       playlistId,
       Date.now(),
     )
@@ -240,13 +241,25 @@ export function updateScreen(
   return getScreen(db, venueId, screenId, online)
 }
 
+const ownPlaylist = (db: Db, screenId: string): string | null =>
+  db.get<{ own_playlist_id: string | null }>('SELECT own_playlist_id FROM screen WHERE id = ?', screenId)?.own_playlist_id ?? null
+
 /** Takes a screen off the wall. Its TV, if any, goes back to showing a code. */
 export function removeScreen(db: Db, venueId: string, screenId: string, online: Online): string | null {
-  const screen = getScreen(db, venueId, screenId, online)
+  getScreen(db, venueId, screenId, online)
   return db.tx(() => {
     const deviceId = release(db, venueId, screenId, online)
+    const own = ownPlaylist(db, screenId)
     db.run('DELETE FROM screen WHERE id = ?', screenId)
-    dropOrphan(db, venueId, screen.playlistId)
+    if (own) {
+      // Other screens may be showing this one's slides. The first of them takes
+      // the slides over as its own; with nobody showing them, they go.
+      const heir = db.get<{ id: string; own_playlist_id: string | null }>('SELECT id, own_playlist_id FROM screen WHERE playlist_id = ? ORDER BY position LIMIT 1', own)
+      if (heir) {
+        db.run('UPDATE screen SET own_playlist_id = ? WHERE id = ?', own, heir.id)
+        if (heir.own_playlist_id && heir.own_playlist_id !== own) db.run('DELETE FROM playlist WHERE id = ?', heir.own_playlist_id)
+      } else db.run('DELETE FROM playlist WHERE id = ? AND venue_id = ?', own, venueId)
+    }
     listScreens(db, venueId, online).forEach((s, index) => db.run('UPDATE screen SET position = ? WHERE id = ?', index, s.id))
     return deviceId
   })
@@ -275,39 +288,32 @@ export function updatePlaylist(db: Db, venueId: string, playlistId: string, patc
   return getPlaylist(db, venueId, playlistId)
 }
 
-function dropOrphan(db: Db, venueId: string, playlistId: string | null): void {
-  if (!playlistId) return
-  const used = db.get('SELECT 1 FROM screen WHERE playlist_id = ?', playlistId)
-  if (!used) db.run('DELETE FROM playlist WHERE id = ? AND venue_id = ?', playlistId, venueId)
-}
-
-/** Makes `screenId` show the same slides as `toScreenId`. */
+/**
+ * Makes `screenId` show the same slides as `toScreenId`. Its own slides are
+ * kept, untouched, and come back when the two are separated.
+ */
 export function link(db: Db, venueId: string, screenId: string, toScreenId: string, mode: Playlist['mode'], online: Online): void {
   if (screenId === toScreenId) throw new UserError('Pick a different screen to share slides with.')
-  const screen = getScreen(db, venueId, screenId, online)
+  getScreen(db, venueId, screenId, online)
   const target = getScreen(db, venueId, toScreenId, online)
   if (!target.playlistId) throw new UserError('That screen has no slides to share yet.')
   db.tx(() => {
     db.run('UPDATE screen SET playlist_id = ? WHERE id = ?', target.playlistId, screenId)
     db.run('UPDATE playlist SET mode = ? WHERE id = ?', mode, target.playlistId)
-    if (screen.playlistId !== target.playlistId) dropOrphan(db, venueId, screen.playlistId)
   })
 }
 
-/** Gives a linked screen its own copy of the slides so it can differ again. */
+/** Stops a screen showing another screen's slides. It goes back to its own. */
 export function unlink(db: Db, venueId: string, screenId: string, online: Online): void {
   const screen = getScreen(db, venueId, screenId, online)
-  if (!screen.playlistId) return
-  const shared = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM screen WHERE playlist_id = ?', screen.playlistId)?.n ?? 0
-  if (shared < 2) return
-  db.tx(() => {
-    const playlistId = createPlaylist(db, venueId)
-    // Temporary slides stay with the shared playlist; the copy starts clean.
-    for (const slide of listSlides(db, venueId).filter((s) => s.playlistId === screen.playlistId && s.until === null)) {
-      insertSlide(db, venueId, { ...slide, id: id('sl'), playlistId })
-    }
-    db.run('UPDATE screen SET playlist_id = ? WHERE id = ?', playlistId, screenId)
-  })
+  const own = ownPlaylist(db, screenId)
+  if (own && own !== screen.playlistId) {
+    db.run('UPDATE screen SET playlist_id = ? WHERE id = ?', own, screenId)
+    return
+  }
+  // The others are showing this screen's slides: it keeps them, and each of
+  // the others goes back to its own.
+  db.run('UPDATE screen SET playlist_id = own_playlist_id WHERE playlist_id = ? AND id != ? AND own_playlist_id IS NOT NULL', screen.playlistId, screenId)
 }
 
 // ---------- Slides ----------

@@ -2,7 +2,7 @@ import type { Job, Media, Snapshot } from '@punters/shared'
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react'
 import { act } from '../lib/store.ts'
 import { pickUrl } from '../stage/Picture.tsx'
-import { Button, Dialog, Field, Segmented } from '../ui/kit.tsx'
+import { Button, Dialog, Field, Segmented, Switch } from '../ui/kit.tsx'
 
 /** Follows background picture work so the place that started it can show progress and the result. */
 export function useJob(snap: Snapshot, match: (job: Job) => boolean, startedId?: string | null) {
@@ -15,12 +15,21 @@ export function useJob(snap: Snapshot, match: (job: Job) => boolean, startedId?:
   }
 }
 
-export const ENHANCE_LEVELS = [
-  { level: 1, name: 'Light touch', does: 'Colour and brightness corrected. Nothing else changes.' },
-  { level: 2, name: 'Balanced', does: 'Even light, balanced colour.' },
-  { level: 3, name: 'Polished', does: 'Softer shadows and a calmer background.' },
-  { level: 4, name: 'Appetising', does: 'Fresh, rich colour on a clean surface.' },
-  { level: 5, name: 'Showcase', does: 'Lit like a professional food photo.' },
+/** What each step does with an image model: light, colour and background. */
+const AI_LEVELS = [
+  { name: 'Light touch', does: 'Colour and brightness corrected. Nothing else changes.' },
+  { name: 'Balanced', does: 'Even light, balanced colour.' },
+  { name: 'Polished', does: 'Softer shadows and a calmer background.' },
+  { name: 'Appetising', does: 'Fresh, rich colour on a clean surface.' },
+  { name: 'Showcase', does: 'Lit like a professional food photo.' },
+]
+/** What each step does on this machine alone: light, colour and sharpness only. */
+const LOCAL_LEVELS = [
+  { name: 'Light touch', does: 'A little brighter and warmer.' },
+  { name: 'Balanced', does: 'Brighter, with the colour evened out.' },
+  { name: 'Polished', does: 'Brighter, richer colour, a little sharper.' },
+  { name: 'Appetising', does: 'Warm, rich and crisp.' },
+  { name: 'Showcase', does: 'As bright and rich as it goes without looking false.' },
 ]
 
 interface EnhanceProps {
@@ -28,15 +37,16 @@ interface EnhanceProps {
   media: Media
   /** Called when the person chooses the better picture. */
   onUse?: (media: Media) => void
+  useLabel?: string
   onClose: () => void
 }
 
 /** Before and after, side by side, with a scale for how far to go. */
-export function EnhanceDialog({ snap, media, onUse, onClose }: EnhanceProps) {
+export function EnhanceDialog({ snap, media, onUse, useLabel = 'Use the new one', onClose }: EnhanceProps) {
   const [level, setLevel] = useState(3)
   const [jobId, setJobId] = useState<string | null>(null)
   const job = useJob(snap, (j) => j.type === 'enhance' && j.mediaId === media.id, jobId)
-  const chosen = ENHANCE_LEVELS[level - 1]!
+  const chosen = (snap.ai.images ? AI_LEVELS : LOCAL_LEVELS)[level - 1]!
   const run = async () => {
     const started = await act<Job>('ai.enhance_photo', { mediaId: media.id, strength: level })
     if (started) setJobId(started.id)
@@ -51,10 +61,10 @@ export function EnhanceDialog({ snap, media, onUse, onClose }: EnhanceProps) {
         <>
           {result && onUse && (
             <Button variant="primary" icon="check" onClick={() => { onUse(result); onClose() }}>
-              Use the new one
+              {useLabel}
             </Button>
           )}
-          {result && !onUse && <Button onClick={onClose}>Done. It is in your library</Button>}
+          {result && <Button onClick={onClose}>{onUse ? 'Keep both, change nothing' : 'Done. It is in your library'}</Button>}
           <Button variant={result ? 'plain' : 'primary'} icon="wand" busy={job.running} onClick={() => void run()}>
             {result ? 'Try again at this setting' : 'Make it better'}
           </Button>
@@ -82,7 +92,7 @@ export function EnhanceDialog({ snap, media, onUse, onClose }: EnhanceProps) {
       <p className="muted small">
         {snap.ai.images
           ? 'It stays your real dish: same food, same portion, same plate. Only the light, colour and background change.'
-          : 'Without an image AI key this corrects light, colour and sharpness on this machine. Add a key in Settings to clean up backgrounds as well.'}
+          : 'This corrects light, colour and sharpness. With an image AI key (Settings) it can also tidy the background.'}
       </p>
     </Dialog>
   )
@@ -107,7 +117,7 @@ export function ReformatDialog({ snap, media, onClose }: { snap: Snapshot; media
       footer={
         <>
           {result && <Button onClick={onClose}>Done. It is in your library</Button>}
-          <Button variant={result ? 'plain' : 'primary'} icon="rotate" busy={job.running} onClick={() => void run()}>
+          <Button variant={result ? 'plain' : 'primary'} icon="shapes" busy={job.running} onClick={() => void run()}>
             {result ? 'Try again' : `Make it ${to}`}
           </Button>
         </>
@@ -163,12 +173,13 @@ interface Box {
 }
 
 /** Crop by dragging, to a TV shape if wanted, and shrink a file that is larger than any screen. */
-export function CropDialog({ media, onClose }: { media: Media; onClose: () => void }) {
+export function CropDialog({ media, onUse, onClose }: { media: Media; onUse?: (media: Media) => void; onClose: () => void }) {
   const [box, setBox] = useState<Box>({ x: 0, y: 0, w: 1, h: 1 })
   const [ratio, setRatio] = useState<number | null>(null)
   const [maxSide, setMaxSide] = useState(0)
   const [turns, setTurns] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [replace, setReplace] = useState(true)
   const frame = useRef<HTMLDivElement>(null)
   const aspect = media.width / media.height
 
@@ -224,8 +235,9 @@ export function CropDialog({ media, onClose }: { media: Media; onClose: () => vo
   const pixels = { w: Math.round(media.width * box.w), h: Math.round(media.height * box.h) }
   const save = async () => {
     setBusy(true)
-    await act('media.edit', { id: media.id, crop: whole ? undefined : box, turns: turns || undefined, maxSide: maxSide || undefined })
+    const made = await act<Media>('media.edit', { id: media.id, crop: whole ? undefined : box, turns: turns || undefined, maxSide: maxSide || undefined })
     setBusy(false)
+    if (made && replace && onUse) onUse(made)
     onClose()
   }
   return (
@@ -260,6 +272,7 @@ export function CropDialog({ media, onClose }: { media: Media; onClose: () => vo
           </Button>
           <span className="muted small">Your original is kept. The result is saved beside it.</span>
         </div>
+        {onUse && <Switch checked={replace} onChange={setReplace} label="Use the result wherever the original is used now" />}
       </div>
     </Dialog>
   )

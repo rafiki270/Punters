@@ -25,7 +25,7 @@ export async function uploadFiles(files: File[], onProgress: (fraction: number |
 export function Thumb({ media }: { media: Media }) {
   const hasPoster = media.kind === 'image' || media.variants.some((v) => v.label !== 'orig')
   return (
-    <span className="thumb-box" style={{ backgroundColor: media.color ?? undefined }}>
+    <span className="thumb-box">
       {hasPoster ? <img src={pickUrl(media, 'thumb')} alt="" loading="lazy" decoding="async" /> : <span className="thumb-video">Video</span>}
       {media.kind === 'video' && <i className="thumb-play" />}
     </span>

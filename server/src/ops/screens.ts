@@ -262,6 +262,7 @@ defineOp({
     until: z.enum(['next', 'tonight']),
     expiresAt: z.number().optional().describe('Milliseconds since 1970 when a "tonight" spotlight ends. Defaults to 4am.'),
     solo: z.boolean().optional(),
+    fit: z.enum(['contain', 'cover']).optional().describe('contain (default) shows the whole photo; cover fills the screen and crops.'),
     caption: z.string().max(80).optional(),
     durationSec: z.number().int().min(3).max(3600).optional(),
   }),
@@ -286,7 +287,7 @@ defineOp({
           venueId,
           playlistId,
           'media',
-          { pictures: [{ id: input.mediaId, fit: 'contain' }], caption: input.caption ?? '' },
+          { pictures: [{ id: input.mediaId, fit: input.fit ?? 'contain' }], caption: input.caption ?? '' },
           input.durationSec ?? 20,
           { until: input.until, expiresAt, solo: input.solo ?? false },
         )

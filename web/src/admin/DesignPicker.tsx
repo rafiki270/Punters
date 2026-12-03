@@ -13,8 +13,13 @@ interface Props {
 
 /** Every layout, drawn with the venue's own menu and look rather than as a diagram. */
 export function DesignPicker({ snap, portrait, current, onPick, onClose }: Props) {
-  // A picture from the library fills the picture areas, so layouts are shown as they will look.
-  const sample = snap.media.find((m) => m.kind === 'image' && m.width > m.height)?.id ?? snap.media.find((m) => m.kind === 'image')?.id ?? null
+  // A photo from the library fills the picture areas, so layouts are shown as they will look.
+  // Never the logo or the background: those are not what a picture area is for.
+  const look = snap.venue.look
+  const logoSource = snap.media.find((m) => m.id === look.logoId)?.parentId
+  const usable = snap.media.filter((m) => m.kind === 'image' && m.id !== look.logoId && m.id !== look.backgroundId && m.id !== logoSource)
+  const onItems = new Set(snap.items.map((i) => i.imageId))
+  const sample = (usable.find((m) => !onItems.has(m.id)) ?? usable[0])?.id ?? null
   const featured = snap.items.find((i) => i.imageId && i.status === 'on') ?? snap.items.find((i) => i.status === 'on')
   return (
     <Dialog title="Choose a layout" size="wide" onClose={onClose}>

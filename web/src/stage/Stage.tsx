@@ -66,7 +66,8 @@ export function Stage({ data, frame, portrait, look: lookOverride, editing = fal
     '--line': look.line ?? `color-mix(in oklab, ${resolved.text} 20%, ${resolved.background})`,
     '--font-head': resolved.headFont.family,
     '--font-body': resolved.bodyFont.family,
-    '--top': fullBleed ? 0 : edge.top,
+    // Photo cards keep a band clear for a top logo; lists step around it instead (see the fit engine).
+    '--top': layout === 'cards' ? edge.top : 0,
     '--bottom': fullBleed ? 0 : edge.bottom,
     '--logo-h': LOGO_H[look.logoSize],
     ...style,
@@ -88,7 +89,11 @@ export function Stage({ data, frame, portrait, look: lookOverride, editing = fal
         {background && !fullBleed && <div className="stage-dim" style={{ opacity: look.backgroundDim / 100 }} />}
         <div className="stage-texture" />
         {props && frame && <Slide props={props} />}
-        {logo && <img className="logo" data-at={look.logoPosition} src={pickUrl(logo, small ? 'sm' : 'md')} alt="" />}
+        {logo && (
+          <div className="logo" data-at={look.logoPosition} data-plate={look.logoPlate}>
+            <img src={pickUrl(logo, small ? 'sm' : 'md')} alt="" />
+          </div>
+        )}
         {look.dots && dots && dots.total > 1 && (
           <div className="dots" data-over={fullBleed ? '' : undefined}>
             {Array.from({ length: Math.min(dots.total, 24) }, (_, i) => (

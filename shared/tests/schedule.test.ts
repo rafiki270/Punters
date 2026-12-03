@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { parsePrice, formatPrice, scheduleState, shiftedEpoch } from '../src/index.ts'
+import { formatPrice, needsDecimals, parsePrice, scheduleState, shiftedEpoch } from '../src/index.ts'
 
 const base = { epochMs: 0, pausedAtMs: null, mode: 'mirror' as const, ordinal: 0, count: 1 }
 
@@ -71,4 +71,8 @@ test('prices', () => {
   assert.equal(parsePrice('1200', 'JPY'), 1200)
   assert.equal(formatPrice(650, 'GBP', 'en-GB'), '£6.50')
   assert.equal(formatPrice(600, 'GBP', 'en-GB'), '£6')
+  // A list with any pence shows them on every price, so the column lines up.
+  assert.equal(needsDecimals([600, 596], 'GBP'), true)
+  assert.equal(needsDecimals([600, 300], 'GBP'), false)
+  assert.equal(formatPrice(600, 'GBP', 'en-GB', true), '£6.00')
 })
