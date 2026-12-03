@@ -126,3 +126,22 @@ test('deleting a picture says where it was used and clears those places', async 
   assert.deepEqual(after.slides.find((s: any) => s.id === slide.id).config.pictures, [{ id: null, fit: 'contain' }])
   assert.ok(!fs.existsSync(path.dirname(onDisk(photo.variants[0].url))))
 })
+
+test('badges and serving names persist separately from beer photos and prices', async () => {
+  const section = await t.rpc('menu.add_section', { name: 'Guest taps', kind: 'tap' })
+  assert.deepEqual(section.priceLabels, ['Half','Pint'])
+  await t.rpc('menu.update_section', { id: section.id, servingNames: { Half:'0.3 L', Pint:'0.5 L' } })
+  const png = await sharp({create:{ width:100, height:100, channels:3, background:'#123456' }}).png().toBuffer()
+  const badge = await t.rpc('media.upload', { name:'badge.png', base64:png.toString('base64') })
+  const item = await t.rpc('menu.add_item', { sectionId:section.id, name:'Amber', badgeId:badge.id, badgeSize:84,
+    servingNames:{ Half:'Third' }, prices:{Half:200, Pint:500}, description:'Citrus', style:'IPA' })
+  assert.equal(item.badgeId, badge.id)
+  assert.equal(item.badgeSize, 84)
+  assert.equal(item.imageId, null)
+  await assert.rejects(t.rpc('menu.update_item', {id:item.id, badgeId:'missing'}), /picture/)
+  await t.rpc('media.delete', {id:badge.id})
+  const saved = (await t.rpc('venue.get')).items.find((i: any) => i.id === item.id)
+  assert.equal(saved.badgeId, null)
+  assert.deepEqual(saved.prices, {Half:200, Pint:500})
+  assert.deepEqual(saved.servingNames, {Half:'Third'})
+})

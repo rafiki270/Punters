@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PANEL_SHAPES, SHAPE_NAMES, panelRects, type PanelShape } from './panels.ts'
 import type { LayoutId, SectionKind, Slide } from './types.ts'
 
 /**
@@ -86,7 +87,18 @@ const MessageConfig = z.object({
 })
 export type MessageConfig = z.infer<typeof MessageConfig>
 
+const Panel = MenuConfig.extend({ type: z.enum(['menu', 'picture']).default('picture') })
+const PanelsConfig = z.object({
+  logo: z.boolean().default(true),
+  shape: z.enum(PANEL_SHAPES).default('side'),
+  share: z.number().int().min(25).max(75).default(50),
+  panels: z.array(Panel).max(4).default([]),
+  pictures: Pictures.default([]),
+})
+export type PanelsConfig = z.infer<typeof PanelsConfig>
+
 export const LAYOUT_SCHEMAS = {
+  panels: PanelsConfig,
   menu: MenuConfig,
   'menu-media': MenuMediaConfig,
   cards: CardsConfig,
@@ -97,6 +109,7 @@ export const LAYOUT_SCHEMAS = {
 } as const
 
 export interface ConfigOf {
+  panels: PanelsConfig
   menu: MenuConfig
   'menu-media': MenuMediaConfig
   cards: CardsConfig
@@ -121,7 +134,7 @@ export interface Design {
 
 const fill = (n: number, fit: Picture['fit'] = 'cover') => Array.from({ length: n }, () => ({ id: null, fit }))
 
-export const DESIGNS: Design[] = [
+const originalDesigns: Design[] = [
   { id: 'menu', name: 'Menu', hint: 'Your menu, filling the screen.', layout: 'menu', config: {} },
   { id: 'picture-left', name: 'Picture left, menu right', hint: 'One picture beside the menu.', layout: 'menu-media', config: { side: 'left', pictures: fill(1) } },
   { id: 'picture-right', name: 'Menu left, picture right', hint: 'One picture beside the menu.', layout: 'menu-media', config: { side: 'right', pictures: fill(1) } },
@@ -140,16 +153,27 @@ export const DESIGNS: Design[] = [
   { id: 'message', name: 'Message', hint: 'A headline and a few words, over a picture if you like.', layout: 'message', config: {} },
 ]
 
+export function panelDesign(shape: PanelShape): Design {
+  const rects = panelRects(shape)
+  return { id: 'panels-' + shape, name: SHAPE_NAMES[shape], hint: '', layout: 'panels',
+    config: { shape, pictures: fill(rects.length), panels: rects.map((_, index) => ({ type: index === 0 ? 'menu' : 'picture' })) } }
+}
+export const DESIGNS: Design[] = [
+  originalDesigns[0]!, ...PANEL_SHAPES.map(panelDesign),
+  ...originalDesigns.filter((d) => ['cards', 'feature', 'media', 'message'].includes(d.layout)),
+]
+
 /** The design a slide matches most closely, for naming it in the admin. */
 export function designOf(slide: Pick<Slide, 'layout' | 'config'>): Design {
   const config = slideConfig(slide.layout, slide.config) as { side?: string; arrange?: string; pictures?: Picture[] }
-  const match = DESIGNS.find((d) => {
+  if (slide.layout === 'panels') return panelDesign(configFor({ ...slide, layout: 'panels' }).shape)
+  const match = originalDesigns.find((d) => {
     if (d.layout !== slide.layout) return false
     if (d.layout === 'menu-media') return d.config.side === config.side && (d.config.pictures as Picture[]).length === (config.pictures?.length ?? 1)
     if (d.layout === 'pictures') return d.config.arrange === config.arrange
     return true
   })
-  return match ?? DESIGNS.find((d) => d.layout === slide.layout) ?? DESIGNS[0]!
+  return match ?? originalDesigns.find((d) => d.layout === slide.layout) ?? DESIGNS[0]!
 }
 
 /** How many picture areas a slide has: [fewest, most]. */
@@ -172,6 +196,12 @@ export function slideConfig<L extends LayoutId>(layout: L, raw: unknown): Config
   const schema = LAYOUT_SCHEMAS[layout]
   const parsed = schema.safeParse(raw ?? {})
   const config = (parsed.success ? parsed.data : schema.parse({})) as ConfigOf[L] & { pictures?: Picture[]; arrange?: Arrangement }
+  if (layout === 'panels') {
+    const panelConfig = config as PanelsConfig
+    const rects = panelRects(panelConfig.shape)
+    panelConfig.panels = rects.map((_, i) => panelConfig.panels[i] ?? Panel.parse({ type: i === 0 ? 'menu' : 'picture' }))
+    panelConfig.pictures = rects.map((_, i) => panelConfig.pictures[i] ?? Picture.parse({}))
+  }
   const count = pictureCount(layout, config)
   if (count && config.pictures) {
     const pictures = config.pictures.slice(0, count[1])
@@ -184,6 +214,33 @@ export function slideConfig<L extends LayoutId>(layout: L, raw: unknown): Config
 
 export function configFor<L extends LayoutId>(slide: Pick<Slide, 'config'> & { layout: L }): ConfigOf[L] {
   return slideConfig(slide.layout, slide.config)
+}
+
+export function editablePanels(slide: Pick<Slide, 'layout' | 'config'>, portrait: boolean): PanelsConfig {
+  if (slide.layout === 'panels') return configFor({ ...slide, layout: 'panels' })
+  if (slide.layout === 'menu-media') {
+    const menu = configFor({ ...slide, layout: 'menu-media' })
+    let side = menu.side
+    if (portrait && side === 'left') side = 'top'
+    if (portrait && side === 'right') side = 'bottom'
+    const vertical = side === 'top' || side === 'bottom'
+    const pictureFirst = side === 'top' || side === 'left'
+    const two = menu.pictures.length === 2
+    const shape: PanelShape = two ? ({ left: 'big-right', right: 'big-left', top: 'big-bottom', bottom: 'big-top' } as const)[side] : vertical ? 'stack' : 'side'
+    const menuIndex = two || !pictureFirst ? 0 : 1
+    const pictures = [...menu.pictures]
+    pictures.splice(menuIndex, 0, { id: null, fit: 'cover' })
+    return slideConfig('panels', { shape, share: menuIndex === 0 ? 100 - menu.share : menu.share, pictures,
+      panels: pictures.map((_, i) => i === menuIndex ? { ...menu, type: 'menu' } : { type: 'picture' }) })
+  }
+  if (slide.layout === 'pictures') {
+    const old = configFor({ ...slide, layout: 'pictures' })
+    const shape = portrait ? ({side: 'stack', three: 'three-stack', 'big-left': 'big-top', grid: 'grid', stack: 'stack'} as const)[old.arrange] : old.arrange
+    return slideConfig('panels', { shape, logo: old.logo, pictures: old.pictures, panels: old.pictures.map(() => ({ type: 'picture' })) })
+  }
+  const picture = slide.layout === 'media' ? configFor({ ...slide, layout: 'media' }).pictures : []
+  return slideConfig('panels', { shape: 'single', pictures: picture,
+    panels: [{ ...configFor({ ...slide, layout: 'menu' }), type: slide.layout === 'media' ? 'picture' : 'menu' }] })
 }
 
 /** Ids of every picture a slide shows. */
@@ -207,7 +264,7 @@ export interface SectionKindInfo {
 }
 
 export const SECTION_KIND_INFO: Record<SectionKind, SectionKindInfo> = {
-  tap: { kind: 'tap', label: 'On tap', suggest: 'On tap', makerLabel: 'Brewery', descriptionLabel: 'Tasting notes', showsStrength: true, usesTaps: true, priceLabels: ['Pint', 'Half'] },
+  tap: { kind: 'tap', label: 'On tap', suggest: 'On tap', makerLabel: 'Brewery', descriptionLabel: 'Short description', showsStrength: true, usesTaps: true, priceLabels: ['Half', 'Pint'] },
   drink: { kind: 'drink', label: 'Drinks', suggest: 'Drinks', makerLabel: 'Producer', descriptionLabel: 'Description', showsStrength: true, usesTaps: false, priceLabels: [] },
   cocktail: { kind: 'cocktail', label: 'Cocktails', suggest: 'Cocktails', makerLabel: null, descriptionLabel: 'Ingredients', showsStrength: false, usesTaps: false, priceLabels: [] },
   food: { kind: 'food', label: 'Food', suggest: 'Food', makerLabel: null, descriptionLabel: 'Description', showsStrength: false, usesTaps: false, priceLabels: [] },

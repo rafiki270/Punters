@@ -6,6 +6,7 @@
  * (1600x900 landscape, 900x1600 portrait). The renderer scales those units to
  * the real screen, so a preview and the TV always agree.
  */
+import { displayedPrices } from './servings.ts'
 import type { Item, Section } from './types.ts'
 import type { Size } from './layouts.ts'
 
@@ -41,6 +42,7 @@ export interface ItemRow {
   type: 'item'
   item: Item
   priceLabels: string[]
+  beerPrices?: ReturnType<typeof displayedPrices>
   soldOut: boolean
   showTap: boolean
 }
@@ -87,12 +89,13 @@ export function menuRows(sections: Section[], items: Item[]): MenuRow[] {
   for (const section of sections) {
     const list = visibleItems(section, items)
     if (list.length === 0) continue
-    rows.push({ type: 'header', sectionId: section.id, title: section.name, priceLabels: section.priceLabels })
+    rows.push({ type: 'header', sectionId: section.id, title: section.name, priceLabels: section.kind === 'tap' ? [] : section.priceLabels })
     for (const item of list) {
       rows.push({
         type: 'item',
         item,
-        priceLabels: section.priceLabels,
+        priceLabels: section.kind === 'tap' ? section.priceLabels.slice(0, 2) : section.priceLabels,
+        beerPrices: section.kind === 'tap' ? displayedPrices(section, item) : undefined,
         soldOut: item.status === 'out',
         showTap: section.kind === 'tap' && item.tap !== null,
       })
@@ -131,17 +134,26 @@ export function blockedRows(corner: Corner | undefined, columns: number, rowHeig
  * A heading never sits alone at the foot of a column. `blocked[i]` rows are
  * left empty at the top of column `i` of every page.
  */
-export function flow(rows: MenuRow[], capacity: number, columns: number, blocked: number[] = []): MenuRow[][][] {
+export function rowTracks(row: MenuRow, rowHeight: number): number {
+  if (row.type !== 'item' || !row.beerPrices || !row.item.badgeId) return 1
+  return Math.max(1, Math.ceil(((row.item.badgeSize ?? 56) + 6) / rowHeight))
+}
+
+export function flow(rows: MenuRow[], capacity: number, columns: number, blocked: number[] = [], rowHeight = Infinity): MenuRow[][][] {
   const cols: MenuRow[][] = []
   let col: MenuRow[] = []
+  let used = 0
   const room = () => Math.max(1, capacity - (blocked[cols.length % columns] ?? 0))
   rows.forEach((row, index) => {
     const next = rows[index + 1]
-    const orphan = row.type === 'header' && next?.type === 'item' && col.length === room() - 1 && room() > 1
-    if (col.length >= room() || orphan) {
+    const tracks = rowTracks(row, rowHeight)
+    const orphan = row.type === 'header' && next?.type === 'item' && used + 1 + rowTracks(next, rowHeight) > room()
+    if (col.length && (used + tracks > room() || orphan)) {
       cols.push(col)
       col = []
+      used = 0
     }
+    used += Math.min(room(), tracks)
     col.push(row)
   })
   if (col.length > 0) cols.push(col)
@@ -151,14 +163,15 @@ export function flow(rows: MenuRow[], capacity: number, columns: number, blocked
 }
 
 interface Metrics {
-  twoLine: boolean
+  heightFactor: number
+  badgeWidth: number
   /** Characters a row needs across: name, prices, tap number, photo. */
   chars: number
 }
 
-const fontByHeight = (area: Area, rows: number, m: Metrics) => (area.h / rows) * (m.twoLine ? 0.37 : 0.5)
+const fontByHeight = (area: Area, rows: number, m: Metrics) => (area.h / rows) * m.heightFactor
 const fontByWidth = (area: Area, columns: number, m: Metrics, gap: number) =>
-  (area.w - gap * (columns - 1)) / columns / (0.56 * m.chars)
+  ((area.w - gap * (columns - 1)) / columns - m.badgeWidth) / (0.56 * m.chars)
 
 export interface MenuFitInput {
   rows: MenuRow[]
@@ -176,18 +189,21 @@ const MIN_ROWS = 4
 
 export function fitMenu(input: MenuFitInput): MenuFit {
   const { rows, area, twoLine, corner } = input
-  const priceColumns = Math.max(1, ...rows.map((r) => r.priceLabels.length))
+  const priceColumns = Math.max(1, ...rows.map((r) => r.type === 'item' && r.beerPrices ? r.beerPrices.length : r.priceLabels.length))
   const hasTaps = rows.some((r) => r.type === 'item' && r.showTap)
+  const threeLines = twoLine && rows.some((r) => r.type === 'item' && r.beerPrices && r.item.description && (r.item.maker || r.item.style || r.item.abv !== null || r.item.origin))
+  const badgeWidth = Math.max(0, ...rows.map((r) => r.type === 'item' && r.beerPrices && r.item.badgeId ? (r.item.badgeSize ?? 56) + 6 : 0))
+  const heightFactor = threeLines ? 0.28 : twoLine ? 0.37 : 0.5
   const m: Metrics = {
-    twoLine,
+    heightFactor, badgeWidth,
     chars: 20 + priceColumns * 6.5 + (hasTaps ? 3 : 0) + (input.photos ? 3 : 0),
   }
   const font = (r: number, c: number) =>
-    Math.min(MAX_FONT, fontByHeight(area, r, m), fontByWidth(area, c, m, COLUMN_GAP))
-  const lay = (r: number, c: number) => flow(rows, r, c, blockedRows(corner, c, area.h / r, r))
+    Math.max(6, Math.min(MAX_FONT, fontByHeight(area, r, m), fontByWidth(area, c, m, COLUMN_GAP)))
+  const lay = (r: number, c: number) => flow(rows, r, c, blockedRows(corner, c, area.h / r, r), area.h / r)
   const candidates = input.columns === 'auto' ? [1, 2, 3, 4].filter((c) => c <= MAX_COLUMNS) : [input.columns]
   /** Most rows per column that stay readable. */
-  const maxRows = Math.max(MIN_ROWS, Math.floor((area.h * (twoLine ? 0.37 : 0.5)) / MIN_FONT))
+  const maxRows = Math.max(MIN_ROWS, Math.floor((area.h * heightFactor) / MIN_FONT))
   /** Fewest rows per column that hold everything in `c` columns on one page. */
   const rowsNeeded = (c: number): number => {
     let r = Math.max(MIN_ROWS, Math.ceil(rows.length / c))
@@ -221,7 +237,7 @@ export function fitMenu(input: MenuFitInput): MenuFit {
     // The user asked for text about this big: as many rows and columns as keep
     // it that size, and as many pages as that takes.
     const want = Math.min(MAX_FONT, Math.max(6, input.size))
-    const r = Math.max(1, Math.floor((area.h * (twoLine ? 0.37 : 0.5)) / want))
+    const r = Math.max(1, Math.floor((area.h * heightFactor) / want))
     const c = [...candidates].reverse().find((n) => fontByWidth(area, n, m, COLUMN_GAP) >= want) ?? candidates[0] ?? 1
     chosen = { c, r, f: font(r, c) }
   }

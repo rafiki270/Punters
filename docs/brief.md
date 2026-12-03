@@ -222,3 +222,9 @@ was chosen. Correct any that are wrong.
 | "scale, aspect, fit, scale, aspect, fill" | each picture area chooses aspect fit or aspect fill | The two standard ways to scale a picture into a box. |
 | "OpenAI Image 2.5, or whatever it is" | OpenAI's current image model | The model is a setting, not fixed in code. |
 | "select a section where it's supposed to be displayed" | choose which screens show the photo | "Section" here means a place on the wall, not a menu section. |
+
+## Beer badges, serving sizes and editable panels
+
+A beer can have a circular badge separate from its product photo. Its size determines how much room the row needs. Show the short description above the brewery, style and ABV. Show up to two priced servings, half before pint by default. Venues can name the sizes in Settings and override them for a particular beer, including a third pint, metric measures or a price without a label.
+
+In a split layout each panel can show an uploaded picture or selected menu sections. Support side-by-side and stacked pairs, one panel opposite two in all four directions, and portrait TVs. Each menu paginates inside its panel.

@@ -48,7 +48,7 @@ export function DesignPicker({ snap, portrait, current, onPick, onClose }: Props
                 <SlidePreview snap={snap} slide={slide} portrait={portrait} editing />
               </div>
               <b>{design.name}</b>
-              <span>{design.hint}</span>
+              {design.hint && <span>{design.hint}</span>}
             </button>
           )
         })}

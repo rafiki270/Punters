@@ -144,7 +144,7 @@ SQLite, in `data/punters.db`. The schema is the list of migrations in
 `screen`, `job`, `token`, `setting`.
 
 Money is stored in minor units. A section defines its price columns
-(`["Pint", "Half"]`, or none for a single price) and each item holds a price per
+(`["Half", "Pint"]`, or none for a single price) and each item holds a price per
 column.
 
 ## HTTP surface
@@ -189,3 +189,7 @@ Each operation's summary and input schema are served by MCP `tools/list`.
   offers and runs every operation.
 
 The web app has no automated tests yet; it is checked by hand in a browser.
+
+The `panels` layout stores a shape, split percentage, menu settings per panel and corresponding picture slots. The fit engine measures each list against its own rectangle. The slide advances through the longest list while shorter lists repeat. Legacy split layouts remain readable.
+
+Beer badges reference image media separately from photos. Badge diameter is 32, 56 or 84 stage units. Tap prices keep stable keys. Section and item `servingNames` change display labels only. The TV displays the first two priced keys in section order. A blank label shows the amount alone.

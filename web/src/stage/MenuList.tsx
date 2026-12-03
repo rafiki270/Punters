@@ -1,4 +1,4 @@
-import { type ItemRow, type Media, type MenuFit, type MenuRow, type Venue, formatPrice, needsDecimals } from '@punters/shared'
+import { type ItemRow, type Media, type MenuFit, type MenuRow, type Venue, formatPrice, needsDecimals, rowTracks } from '@punters/shared'
 import type { CSSProperties } from 'react'
 import { Picture } from './Picture.tsx'
 
@@ -17,7 +17,7 @@ const TAG_LABEL: Record<string, string> = {
 function detail(row: ItemRow): string {
   const { item } = row
   const facts = [item.maker, item.style, item.abv !== null ? `${item.abv.toFixed(1).replace(/\.0$/, '')}%` : '', item.origin].filter(Boolean)
-  return facts.length > 0 ? facts.join(' · ') : item.description
+  return facts.join(' · ') || (row.beerPrices ? '' : item.description)
 }
 
 interface Props {
@@ -47,7 +47,7 @@ export function MenuList({ fit, page, venue, media, photos }: Props) {
             <div className="row" key={`gap-${i}`} aria-hidden />
           ))}
           {column.map((row) => (
-            <Row key={row.type === 'header' ? `h-${row.sectionId}` : row.item.id} row={row} fit={fit} venue={venue} media={media} photos={photos} decimals={decimals} />
+            <Row capacity={fit.rows - (fit.blocked[index] ?? 0)} key={row.type === 'header' ? `h-${row.sectionId}` : row.item.id} row={row} fit={fit} venue={venue} media={media} photos={photos} decimals={decimals} />
           ))}
         </div>
       ))}
@@ -55,7 +55,7 @@ export function MenuList({ fit, page, venue, media, photos }: Props) {
   )
 }
 
-function Row({ row, fit, venue, media, photos, decimals }: { row: MenuRow; fit: MenuFit; venue: Venue; media: Map<string, Media>; photos: boolean; decimals: boolean }) {
+function Row({ row, fit, venue, media, photos, decimals, capacity }: { capacity: number; row: MenuRow; fit: MenuFit; venue: Venue; media: Map<string, Media>; photos: boolean; decimals: boolean }) {
   if (row.type === 'header') {
     return (
       <div className="row head">
@@ -71,12 +71,16 @@ function Row({ row, fit, venue, media, photos, decimals }: { row: MenuRow; fit: 
     )
   }
   const { item } = row
+  const tracks = Math.min(capacity, rowTracks(row, fit.rowHeight))
+  const diameter = Math.max(1, Math.min(item.badgeSize ?? 56, tracks * fit.rowHeight - 4))
   const labels = row.priceLabels.length > 0 ? row.priceLabels : ['']
   const sub = fit.twoLine ? detail(row) : ''
-  const picture = photos && item.imageId ? media.get(item.imageId) : undefined
+  const badge = row.beerPrices && item.badgeId ? media.get(item.badgeId) : undefined
+  const picture = !badge && photos && item.imageId ? media.get(item.imageId) : undefined
   return (
-    <div className={`row item${row.soldOut ? ' sold' : ''}`}>
+    <div className={`row item${row.soldOut ? ' sold' : ''}`} style={{ gridRow: `span ${tracks}` }}>
       {row.showTap && <span className="tap">{item.tap}</span>}
+      {badge && <span className="pump-badge" style={{ width: `calc(var(--u) * ${diameter})` }}><Picture media={badge} fit="contain" want="thumb" play={false} /></span>}
       {picture && (
         <span className="thumb">
           <Picture media={picture} fit="cover" want="thumb" play={false} />
@@ -92,10 +96,15 @@ function Row({ row, fit, venue, media, photos, decimals }: { row: MenuRow; fit: 
             </b>
           ))}
         </span>
+        {fit.twoLine && row.beerPrices && item.description && <span className="sub">{item.description}</span>}
         {sub && <span className="sub">{sub}</span>}
       </span>
       {row.soldOut ? (
         <span className="gone">Sold out</span>
+      ) : row.beerPrices ? (
+        <span className="prices beer-prices">{row.beerPrices.map(({ key, label, amount }) => (
+          <span key={key}>{label && <small>{label}</small>}{formatPrice(amount, venue.currency, venue.locale, decimals)}</span>
+        ))}</span>
       ) : (
         <span className="prices">
           {labels.map((label) => (

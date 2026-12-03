@@ -45,3 +45,6 @@ Run through Builderella (`builderella.toml`):
 - `backend`: typecheck and tests for `shared` and `server`.
 
 Locally the same steps are `npm run typecheck`, `npm test` and `npm run build`.
+
+- Keep panel rectangles shared between playback, preview, the picker and pagination. Preserve stored legacy layouts until the user edits them.
+- Keep beer badge and product photo references separate. A serving label edit must preserve its price amount, including zero.

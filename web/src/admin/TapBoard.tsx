@@ -2,6 +2,7 @@ import type { Item, Section, Snapshot } from '@punters/shared'
 import { type CSSProperties, useMemo, useRef, useState } from 'react'
 import { act } from '../lib/store.ts'
 import { Button } from '../ui/kit.tsx'
+import { pickUrl } from '../stage/Picture.tsx'
 import { PriceBoxes, PriceHead, StatusSwitch } from './MenuPage.tsx'
 
 interface Props {
@@ -37,9 +38,11 @@ export function TapBoard({ snap, section, items, onOpen }: Props) {
     <div className="taps" style={{ '--half': half + 1 } as CSSProperties}>
       {Array.from({ length: section.taps }, (_, i) => i + 1).flatMap((tap) => {
         const beer = byTap.get(tap)
+        const badge = beer?.badgeId ? snap.media.find((m) => m.id === beer.badgeId) : undefined
         const row = (
           <div className="tap-row" key={tap} data-empty={beer ? undefined : ''} data-status={beer?.status}>
             <b className="tap-number">{tap}</b>
+            {badge && <img className="beer-badge" width={beer?.badgeSize} height={beer?.badgeSize} src={pickUrl(badge, 'thumb')} alt="" />}
             <BeerPicker section={section} items={items} tap={tap} current={beer} />
             {beer && (
               <>
@@ -108,6 +111,7 @@ function BeerPicker({ section, items, tap, current }: { section: Section; items:
           if (e.key === 'Escape') close()
         }}
       />
+      {!open && current?.description && <span className="beer-sub">{current.description}</span>}
       {!open && current && <span className="beer-sub muted">{[current.maker, current.style, current.abv !== null ? `${current.abv}%` : ''].filter(Boolean).join(' · ')}</span>}
       {open && (
         <div className="beer-list" role="listbox">

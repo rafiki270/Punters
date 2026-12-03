@@ -1,8 +1,9 @@
-import { ITEM_TAGS, type Item, type ItemTag, SECTION_KINDS, SECTION_KIND_INFO, type Section, type Snapshot, parsePrice, priceInput } from '@punters/shared'
+import { ITEM_TAGS, servingKeys, servingName, type Item, type ItemTag, SECTION_KINDS, SECTION_KIND_INFO, type Section, type Snapshot, parsePrice, priceInput } from '@punters/shared'
 import { useState } from 'react'
 import { act, toast } from '../lib/store.ts'
 import { pickUrl } from '../stage/Picture.tsx'
 import { Button, Confirm, Dialog, Field, Input, Segmented } from '../ui/kit.tsx'
+import { BeerBadge, ServingFields } from './BeerDetails.tsx'
 import { MediaPicker } from './MediaPicker.tsx'
 import { EnhanceDialog, useJob } from './MediaTools.tsx'
 import { PriceBoxes, StatusSwitch, lookUp } from './MenuPage.tsx'
@@ -47,6 +48,7 @@ export function ItemEditor({ snap, section, item, onClose }: Props) {
     <Dialog title={item.name} size="wide" onClose={onClose}>
       <div className="item-edit">
         <div className="item-photo">
+          {section.kind === 'tap' && <BeerBadge snap={snap} item={item} />}
           <div className="photo-box" data-busy={generating.running ? '' : undefined}>
             {photo ? <img src={pickUrl(photo, 'md')} alt="" /> : <span className="muted">No photo</span>}
             {generating.running && <div className="photo-busy"><span className="spin" /> Making a picture…</div>}
@@ -120,6 +122,7 @@ export function ItemEditor({ snap, section, item, onClose }: Props) {
               <span className="muted">{[found.glass && `Glass: ${found.glass}`, found.garnish && `Garnish: ${found.garnish}`].filter(Boolean).join(' · ')}</span>
             </div>
           )}
+          {section.kind === 'tap' && <ServingFields section={section} item={item} />}
           <Field label={section.priceLabels.length > 0 ? 'Prices' : 'Price'}>
             <PriceBoxes snap={snap} section={section} item={item} />
           </Field>
@@ -214,7 +217,7 @@ export function SectionSettings({ snap, section, onClose }: { snap: Snapshot; se
             <Input className="input-short" type="number" inputMode="numeric" value={String(section.taps)} onCommit={(v) => save({ taps: Math.min(400, Math.max(0, Math.round(Number(v) || 0))) })} />
           </Field>
         )}
-        <Field label="Price columns" hint="One price per item? Leave this empty. Sizes such as Pint and Half, or Single and Meal, each get a column.">
+        {section.kind === 'tap' ? <ServingFields section={section} /> : <Field label="Price columns" hint="One price per item? Leave this empty. Sizes such as Pint and Half, or Single and Meal, each get a column.">
           <div className="chips">
             {section.priceLabels.map((l) => (
               <button type="button" key={l} className="chip-btn" data-on="" onClick={() => save({ priceLabels: section.priceLabels.filter((x) => x !== l) })} title="Remove this column">
@@ -225,12 +228,12 @@ export function SectionSettings({ snap, section, onClose }: { snap: Snapshot; se
               <input className="input input-short" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} onBlur={addLabel} placeholder="Add a size" aria-label="New price column" />
             )}
           </div>
-        </Field>
+        </Field>}
         <Field label="Usual prices" hint="A new item starts with these, so only the odd ones need typing.">
           <span className="price-boxes">
-            {(section.priceLabels.length > 0 ? section.priceLabels : ['']).map((l) => (
+            {servingKeys(section).map((l) => (
               <label key={l} className="price-box">
-                {l && <span>{l}</span>}
+                <span>{servingName(section, l)}</span>
                 <Input
                   className="input-price"
                   inputMode="decimal"

@@ -3,6 +3,7 @@
  * for a while: a slide, or one page of a slide whose list ran past one page.
  * The admin preview and the TV both build frames with this, from the same data.
  */
+import { panelRects, PANEL_PAD, type PanelRect } from './panels.ts'
 import { configFor } from './layouts.ts'
 import type { MenuConfig } from './layouts.ts'
 import type { Item, Look, Screen, Section, Slide } from './types.ts'
@@ -36,6 +37,7 @@ export interface Frame {
   pages: number
   durationSec: number
   menu?: MenuFit
+  panels?: (MenuFit | null)[]
   cards?: CardsFit
 }
 
@@ -121,15 +123,15 @@ export function menuCorner(portrait: boolean, opts: { title: boolean; split?: Sp
   return height > 0 ? { at, height } : undefined
 }
 
-export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: Split): MenuFit {
+export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: Split, panelArea?: Area): MenuFit {
   const sections = pickSections(ctx.sections, config.sections)
   const rows = menuRows(sections, ctx.items)
   const anyPhoto = rows.some((r) => r.type === 'item' && r.item.imageId)
   const where = { title: config.title !== '', split, look: ctx.look }
   return fitMenu({
     rows,
-    area: menuArea(ctx.portrait, where),
-    corner: menuCorner(ctx.portrait, where),
+    area: panelArea ?? menuArea(ctx.portrait, where),
+    corner: panelArea ? undefined : menuCorner(ctx.portrait, where),
     size: config.size,
     columns: config.columns,
     twoLine: config.details,
@@ -141,6 +143,22 @@ export function cardItems(sections: Section[], items: Item[], pick: 'all' | stri
   return pickSections(sections, pick).flatMap((s) => visibleItems(s, items))
 }
 
+/** Reserve only the panel edges that can intersect the venue logo or page dots. */
+export function panelInsets(rect: PanelRect, look?: Look, showLogo = true) {
+  let top = PANEL_PAD
+  let bottom = rect.y + rect.h >= .999 && look?.dots ? DOTS_H + 4 : PANEL_PAD
+  if (showLogo && logoShown(look)) {
+    const at = look.logoPosition
+    const left = at.endsWith('left') ? 0 : at.endsWith('right') ? .57 : .3
+    if (rect.x < left + .43 && rect.x + rect.w > left) {
+      const reserve = LOGO_INSET + LOGO_H[look.logoSize] + 12
+      if (at.startsWith('top') && rect.y === 0) top = reserve
+      if (at.startsWith('bottom') && rect.y + rect.h >= .999) bottom = Math.max(bottom, reserve)
+    }
+  }
+  return { top, bottom }
+}
+
 export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
   const base = { slide, durationSec: slide.durationSec }
   if (slide.layout === 'menu' || slide.layout === 'menu-media') {
@@ -149,6 +167,21 @@ export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
     const menu = fitMenuSlide(configFor({ ...slide, layout: 'menu' }), ctx, split)
     const pages = Math.max(1, menu.pages.length)
     return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, menu }))
+  }
+  if (slide.layout === 'panels') {
+    const config = configFor({ ...slide, layout: 'panels' })
+    const stage = stageSize(ctx.portrait)
+    const panels = panelRects(config.shape, config.share).map((rect, i) => {
+      const panel = config.panels[i]!
+      if (panel.type === 'picture') return null
+      const inset = panelInsets(rect, ctx.look, config.logo)
+      return fitMenuSlide(panel, ctx, undefined, {
+        w: rect.w * stage.w - 2 * PANEL_PAD,
+        h: Math.max(50, rect.h * stage.h - inset.top - inset.bottom - (panel.title ? TITLE_H : 0)),
+      })
+    })
+    const pages = Math.max(1, ...panels.map((fit) => fit?.pages.length ?? 0))
+    return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, panels }))
   }
   if (slide.layout === 'cards') {
     const config = configFor({ ...slide, layout: 'cards' })

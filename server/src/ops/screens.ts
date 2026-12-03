@@ -195,6 +195,7 @@ const LAYOUT_HELP =
   'Layouts and their config: ' +
   'menu {sections: "all" | [sectionId], columns: "auto"|1-4, size: "auto" | text size, details, photos, title}; ' +
   'menu-media = menu plus {pictures: [1 or 2 picture areas], side: left|right|top|bottom, share: 33|40|50}; ' +
+  'panels {shape: single|side|stack|big-left|big-right|big-top|big-bottom|three|three-stack|grid, share: 25-75, panels: [{type: menu|picture, sections: "all" or section IDs, ...menu settings}], pictures: [{id, fit}] indexed by panel. In asymmetric splits the full-length panel is first}; ' +
   'cards {sections, size: "auto" | cards across, title}; feature {itemId, tagline}; ' +
   'media {pictures: [1 picture area], logo}; ' +
   'pictures {pictures: [picture areas], arrange: side (2 across) | stack (2, one above the other) | three (3 across) | big-left (1 large + 2 small) | grid (4), logo}; ' +

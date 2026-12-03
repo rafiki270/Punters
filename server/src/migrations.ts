@@ -154,4 +154,10 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  `ALTER TABLE item ADD COLUMN badge_id TEXT REFERENCES media(id) ON DELETE SET NULL;
+   ALTER TABLE item ADD COLUMN badge_size INTEGER NOT NULL DEFAULT 56;
+   ALTER TABLE item ADD COLUMN serving_names TEXT NOT NULL DEFAULT '{}';
+   ALTER TABLE section ADD COLUMN serving_names TEXT NOT NULL DEFAULT '{}';
+   UPDATE section SET price_labels = '["Half","Pint"]'
+     WHERE kind = 'tap' AND json(price_labels) = '["Pint","Half"]';`,
 ]

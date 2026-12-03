@@ -5,6 +5,8 @@ import { rpc } from '../lib/api.ts'
 import { act, toast, useVenue } from '../lib/store.ts'
 import { Button, Field, Input, Segmented } from '../ui/kit.tsx'
 
+import { ServingFields } from './BeerDetails.tsx'
+
 interface Info {
   version: string
   mode: 'selfhosted' | 'hosted'
@@ -108,6 +110,9 @@ export function SettingsPage() {
           </div>
         </Block>
 
+        {snap.sections.filter((s) => s.kind === 'tap').map((section) => (
+          <Block key={section.id} title={`Beer servings · ${section.name}`}><ServingFields section={section} /></Block>
+        ))}
         <Block title="TVs">
           <p>On each TV, open this address. It shows a code; add it under Screens.</p>
           {tvAddress && <div className="address">{tvAddress}</div>}
