@@ -49,3 +49,4 @@ Locally the same steps are `npm run typecheck`, `npm test` and `npm run build`.
 - Keep panel rectangles shared between playback, preview, the picker and pagination. Preserve stored legacy layouts until the user edits them.
 - Keep beer badge and product photo references separate. A serving label edit must preserve its price amount, including zero.
 - Persist original uploads and all registered variants in the same SQLite transaction as media metadata. Keep the file cache available for normal playback and HTTP Range requests.
+- Keep the Space shortcut scoped to the Screens page. Preserve typing, native button activation and other open dialogs.

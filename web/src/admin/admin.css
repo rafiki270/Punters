@@ -322,3 +322,14 @@
 
 .link-btn { padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; text-decoration: underline; cursor: pointer; }
 .banner .btn { margin-left: auto; }
+
+.screen-tile { position: relative; }
+.tile-eye-space { width: 26px; flex: none; }
+.tile-eye { position: absolute; right: 23px; bottom: 5px; width: 32px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.tile-eye:hover, .tile-eye:focus-visible { color: var(--accent); background: var(--accent-soft); }
+.screen-inspect { margin: auto; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-pop); width: min(96vw, calc((96dvh - 76px) * 16 / 9)); max-width: none; max-height: none; }
+.screen-inspect[data-portrait] { width: min(96vw, calc((96dvh - 76px) * 9 / 16)); }
+.screen-inspect::backdrop { background: rgb(15 12 8 / 0.68); }
+.screen-inspect .dialog-head { min-width: 0; padding: 6px 8px 6px 16px; }
+.screen-inspect h2 { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen-inspect .preview { border-radius: 0; }

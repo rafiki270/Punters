@@ -115,3 +115,5 @@ On the first upgrade from an older version, keep the existing media directory
 beside the database so its files can be imported.
 
 The [Automat Matuška JZP example](examples/jzp/) sets up a five-screen Czech taproom on an empty venue.
+
+On **Screens**, select a TV and press **Space** or click the eye next to its status dot to see its live picture. Press **Escape** to return.

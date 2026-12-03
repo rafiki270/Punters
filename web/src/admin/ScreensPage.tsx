@@ -1,5 +1,5 @@
 import { type Screen, type Snapshot, isPortrait } from '@punters/shared'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTvAddresses } from '../lib/address.ts'
 import { navigate } from '../lib/router.ts'
 import { act, toast, useVenue } from '../lib/store.ts'
@@ -7,6 +7,8 @@ import { Icon } from '../ui/icons.tsx'
 import { Button, Dialog } from '../ui/kit.tsx'
 import { useSortable } from '../ui/Sortable.tsx'
 import { ScreenPreview, sharing } from './Preview.tsx'
+import { ScreenPreviewDialog } from './ScreenPreviewDialog.tsx'
+import { screenForSpace } from './previewShortcut.ts'
 import { ScreenPanel } from './ScreenPanel.tsx'
 
 /** How a screen's connection reads to a person. */
@@ -25,6 +27,25 @@ export function ScreensPage() {
   const [wall, setWall] = useState(false)
   const sortable = useSortable(snap.screens, (ids) => void act('screens.order', { ids }))
   const current = snap.screens.find((s) => s.id === selected) ?? snap.screens[0]
+
+  const [previewId, setPreviewId] = useState<string | null>(null)
+  const preview = snap.screens.find(s => s.id === previewId)
+  const selectedId = current?.id
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target
+      if (!(target instanceof HTMLElement)) return
+      const id = screenForSpace(event, selectedId, target.closest<HTMLElement>('[data-screen-select]')?.dataset.screenSelect,
+        target === document.body || target === document.documentElement,
+        Boolean(document.querySelector('dialog[open], [role="dialog"], [role="menu"]')))
+      if (!id) return
+      event.preventDefault()
+      setSelected(id)
+      setPreviewId(id)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectedId])
 
   if (snap.screens.length === 0) {
     return (
@@ -71,26 +92,40 @@ export function ScreensPage() {
           const status = screenStatus(screen)
           const linked = sharing(snap, screen).length
           return (
-            <button
-              type="button"
-              key={screen.id}
-              className="tile"
-              data-on={current?.id === screen.id ? '' : undefined}
-              data-portrait={isPortrait(screen) ? '' : undefined}
-              {...sortable.item(screen.id)}
-              {...sortable.handle(screen.id)}
-              onClick={() => setSelected(screen.id)}
-            >
-              <div className="tile-screen" data-off={status.tone !== 'on' ? '' : undefined}>
-                <ScreenPreview snap={snap} screen={screen} />
-              </div>
-              <div className="tile-label">
-                <b className="tile-number">{index + 1}</b>
-                <span className="tile-name">{screen.name}</span>
-                {linked > 1 && <Icon name="link" size={15} />}
-                <span className={`dot${status.tone === 'on' ? ' dot-on' : ''}`} title={status.text} />
-              </div>
-            </button>
+            <div className="screen-tile" key={screen.id} {...sortable.item(screen.id)}>
+              <button
+                type="button"
+                className="tile"
+                data-on={current?.id === screen.id ? '' : undefined}
+                data-portrait={isPortrait(screen) ? '' : undefined}
+                {...sortable.handle(screen.id)}
+                aria-label={`Select ${screen.name}`}
+                aria-pressed={current?.id === screen.id}
+                aria-keyshortcuts="Space"
+                data-screen-select={screen.id}
+                onClick={e => { setSelected(screen.id); e.currentTarget.focus({ preventScroll: true }) }}
+              >
+                <div className="tile-screen" data-off={status.tone !== 'on' ? '' : undefined}>
+                  <ScreenPreview snap={snap} screen={screen} />
+                </div>
+                <div className="tile-label">
+                  <b className="tile-number">{index + 1}</b>
+                  <span className="tile-name">{screen.name}</span>
+                  {linked > 1 && <Icon name="link" size={15} />}
+                  <span className="tile-eye-space" aria-hidden="true" />
+                  <span className={`dot${status.tone === 'on' ? ' dot-on' : ''}`} title={status.text} />
+                </div>
+              </button>
+              <button type="button" className="tile-eye" aria-label={`Preview ${screen.name}`}
+                title={`Preview ${screen.name} (Space)`} aria-haspopup="dialog"
+                onClick={e => {
+                  e.currentTarget.focus({ preventScroll: true })
+                  setSelected(screen.id)
+                  setPreviewId(screen.id)
+                }}>
+                <Icon name="eye" size={16} />
+              </button>
+            </div>
           )
         })}
         <button type="button" className="tile tile-add" onClick={() => void act<Screen>('screens.create', {}).then((s) => s && setSelected(s.id))}>
@@ -105,6 +140,7 @@ export function ScreensPage() {
 
       {current && <ScreenPanel key={current.id} snap={snap} screen={current} onPair={() => setAdding({ screenId: current.id })} />}
       {adding && <AddTv snap={snap} screenId={adding.screenId} onClose={() => setAdding(null)} />}
+      {preview && <ScreenPreviewDialog snap={snap} screen={preview} onClose={() => setPreviewId(null)} />}
       {wall && <Wall snap={snap} onClose={() => setWall(false)} />}
     </>
   )
