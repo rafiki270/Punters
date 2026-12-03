@@ -84,7 +84,8 @@ export async function login(passcode: string): Promise<void> {
 
 export interface HelloInput {
   key?: string
-  deviceId: string
+  /** One value per computer, shared by every window it opens. */
+  hardware: string
   output: number
   width: number
   height: number

@@ -5,7 +5,7 @@
  */
 import { configFor } from './layouts.ts'
 import type { MenuConfig } from './layouts.ts'
-import type { Item, Look, Section, Slide } from './types.ts'
+import type { Item, Look, Screen, Section, Slide } from './types.ts'
 import {
   type Area,
   type CardsFit,
@@ -27,6 +27,10 @@ export interface FrameContext {
   /** The venue look, when its logo and page dots should be allowed for. */
   look?: Look
 }
+
+/** Whether a screen is taller than it is wide, once any turn of the picture is allowed for. */
+export const isPortrait = (s: Pick<Screen, 'width' | 'height' | 'rotation'>): boolean =>
+  s.rotation === 90 || s.rotation === 270 ? s.width > s.height : s.height > s.width
 
 /** Logo height by size, in stage units. */
 export const LOGO_H = { s: 60, m: 88, l: 124 } as const

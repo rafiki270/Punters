@@ -1,4 +1,4 @@
-import { LAYOUT_IDS, type Screen, buildFrames, shiftedEpoch } from '@punters/shared'
+import { LAYOUT_IDS, buildFrames, isPortrait, shiftedEpoch } from '@punters/shared'
 import { z } from 'zod'
 import type { Ctx } from '../context.ts'
 import { UserError } from '../errors.ts'
@@ -26,9 +26,6 @@ import {
 } from '../store/screens.ts'
 import { getVenue } from '../store/venue.ts'
 import { defineOp } from './registry.ts'
-
-export const isPortrait = (s: Pick<Screen, 'width' | 'height' | 'rotation'>): boolean =>
-  s.rotation === 90 || s.rotation === 270 ? s.width > s.height : s.height > s.width
 
 /** Tells a TV that it now belongs to a venue (or no longer does). */
 function notifyTv({ app }: Ctx, deviceId: string | null, venueId: string | null): void {
