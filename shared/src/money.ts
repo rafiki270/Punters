@@ -1,0 +1,43 @@
+/** Money is stored in minor units (pence, cents) to keep arithmetic exact. */
+
+function digits(currency: string): number {
+  try {
+    return new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
+  } catch {
+    return 2
+  }
+}
+
+export function formatPrice(minor: number, currency: string, locale: string): string {
+  const d = digits(currency)
+  const value = minor / 10 ** d
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: Number.isInteger(value) ? 0 : d,
+      maximumFractionDigits: d,
+    }).format(value)
+  } catch {
+    return value.toFixed(d)
+  }
+}
+
+/** The number alone, for typing into a price box: 650 -> "6.50". */
+export function priceInput(minor: number | undefined, currency: string): string {
+  if (minor === undefined) return ''
+  const d = digits(currency)
+  return (minor / 10 ** d).toFixed(d)
+}
+
+/**
+ * Reads what a person typed: "6.50", "£6,5", "6". Returns null for an empty
+ * box (the price is not offered) and undefined for something unreadable.
+ */
+export function parsePrice(text: string, currency: string): number | null | undefined {
+  const cleaned = text.replace(/[^\d.,-]/g, '').replace(',', '.')
+  if (cleaned === '') return null
+  const value = Number(cleaned)
+  if (!Number.isFinite(value) || value < 0) return undefined
+  return Math.round(value * 10 ** digits(currency))
+}

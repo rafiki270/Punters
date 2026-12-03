@@ -1,0 +1,22 @@
+{
+  "name": "punters",
+  "version": "2.0.0-alpha.0",
+  "private": true,
+  "description": "Punters: menu screens for any venue with TVs above the counter",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["shared", "server", "web"],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspace web",
+    "start": "node server/src/index.ts",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
+  }
+}

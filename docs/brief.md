@@ -1,6 +1,6 @@
 # Punters v2 — brief
 
-Written 3 December 2026 from the owner's spoken brief. This is the statement of what
+Written 3 December 2026 from the owner's spoken brief and follow-up notes the same day. This is the statement of what
 v2 has to be. Where the dictation was ambiguous, the reading taken is listed under
 [Readings of the brief](#readings-of-the-brief) so it can be corrected.
 
@@ -47,6 +47,13 @@ The TVs are driven in one of two ways, and both must work without special effort
 
 Nothing a venue can do today may be lost. The parity list is the v1 feature map.
 
+Two things in v1 worked well and are the reference for how v2 should feel, even
+though the old interface was ugly:
+
+- **Any beer on any tap.** The pub had 34 taps. With the list of beers in front of
+  you, you put whatever beer on whatever tap, directly.
+- **Switching cocktails on and off.** One action to enable or disable a cocktail.
+
 ### 2. MCP everywhere
 
 Everything is MCP-enabled. Anything a person can do in the interface, an AI agent can
@@ -62,11 +69,37 @@ counter do not all look the same.
 Different layouts for what goes where on a screen: menu only, menu beside a picture,
 a featured item, a full-screen graphic, and so on.
 
-Layouts take the venue's own graphics. The user drops the graphic they want into a
-layout, and can choose to show **two next to each other** (for example two portrait
-posters side by side on a landscape TV).
+The user picks the design they want. For example: media on the left and the menu on
+the right; or a single column on the left with two picture areas, one under the
+other, on the right.
 
-### 5. Screens
+Layouts take the venue's own graphics. The user drops the graphic they want into a
+picture area, and can choose to show **two next to each other** (for example two
+portrait posters side by side on a landscape TV).
+
+Each picture area has its own scaling choice: **aspect fit** (the whole picture,
+inside the area) or **aspect fill** (the area filled, the overflow cropped).
+
+### 5. It always fits, and it never scrolls
+
+A TV shows a static picture. Nothing scrolls. Whatever the venue puts on a screen
+has to fit that screen, always.
+
+- The same menu layout has to work for **3 or 4 beers** on a telly and for **35**.
+- **20 to 30 cocktails** on one TV has to be possible.
+- The user can make it **smaller** or **bigger**.
+- When it genuinely cannot fit one screen, it splits: pages that switch, or two
+  screens that carry it between them.
+
+These are the test cases the interface is checked against.
+
+### 6. Backgrounds
+
+- **Predefined** backgrounds to pick from.
+- **Upload** the venue's own branding.
+- **Generate** a background, including one made from the venue's own branding.
+
+### 7. Screens
 
 - As many screens as the venue has.
 - Each screen either **rotates** through several things or stays **stationary** on
@@ -74,12 +107,12 @@ posters side by side on a landscape TV).
 - Screens must be easy to **identify** (which TV is which) and to **sort** (put them
   in the order they hang on the wall), in the most intuitive way possible.
 
-### 6. Menu
+### 8. Menu
 
 - As many items as the venue wants: cocktails, beers, food, anything.
 - Adding and changing items must be quick, including marking something unavailable.
 
-### 7. Media library
+### 9. Media library
 
 The v1 media library is slow and poor. In v2:
 
@@ -88,7 +121,7 @@ The v1 media library is slow and poor. In v2:
 - **Thumbnails** and properly sized versions, so the library and the screens load
   fast instead of pulling full-size originals.
 
-### 8. AI photo enhancement
+### 10. AI photo enhancement
 
 Venues take pictures of their food, or send us the pictures. Each picture can be run
 through an AI to make it look better:
@@ -98,7 +131,7 @@ through an AI to make it look better:
 - What "better" means: more balanced colours, a cleaner background, better lit,
   tastier-looking.
 
-### 9. AI cocktail pictures
+### 11. AI cocktail pictures
 
 Adding a cocktail:
 
@@ -108,7 +141,7 @@ Adding a cocktail:
 4. Pressing it generates **our own original picture**, based on the reference
    pictures the research found.
 
-### 10. AI orientation conversion
+### 12. AI orientation conversion
 
 Submit a graphic to an AI to convert it from **landscape to portrait** or **portrait
 to landscape**, keeping everything that is in it (all the text, logos, products and

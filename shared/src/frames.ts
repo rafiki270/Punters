@@ -1,0 +1,126 @@
+/**
+ * Turns a playlist's slides into frames. A frame is one thing a screen shows
+ * for a while: a slide, or one page of a slide whose list ran past one page.
+ * The admin preview and the TV both build frames with this, from the same data.
+ */
+import { configFor } from './layouts.ts'
+import type { MenuConfig } from './layouts.ts'
+import type { Item, Look, Section, Slide } from './types.ts'
+import {
+  type Area,
+  type CardsFit,
+  type MenuFit,
+  STAGE_PAD,
+  TITLE_H,
+  fitCards,
+  fitMenu,
+  menuRows,
+  pickSections,
+  stageSize,
+  visibleItems,
+} from './fit.ts'
+
+export interface FrameContext {
+  sections: Section[]
+  items: Item[]
+  portrait: boolean
+  /** The venue look, when its logo and page dots should be allowed for. */
+  look?: Look
+}
+
+/** Logo height by size, in stage units. */
+export const LOGO_H = { s: 60, m: 88, l: 124 } as const
+/** Height kept clear for the page dots. */
+export const DOTS_H = 30
+
+/** Space the logo and page dots take from the top and bottom of a slide. */
+export function chrome(look: Look | undefined): { top: number; bottom: number } {
+  if (!look) return { top: 0, bottom: 0 }
+  const logo = look.logoId && look.logoPosition !== 'none' ? LOGO_H[look.logoSize] + 14 : 0
+  return {
+    top: look.logoPosition.startsWith('top') ? logo : 0,
+    bottom: Math.max(look.logoPosition.startsWith('bottom') ? logo : 0, look.dots ? DOTS_H : 0),
+  }
+}
+
+export interface Frame {
+  slide: Slide
+  /** Zero-based page within the slide. */
+  page: number
+  pages: number
+  durationSec: number
+  menu?: MenuFit
+  cards?: CardsFit
+}
+
+/** Whether the pictures of a menu-and-pictures slide sit above or below the menu. */
+export function splitsVertically(side: 'left' | 'right' | 'top' | 'bottom', portrait: boolean): boolean {
+  // On a tall screen, "beside" would leave two thin strips: stack instead.
+  return portrait || side === 'top' || side === 'bottom'
+}
+
+/** The part of the stage a menu list may use, in stage units. */
+export function menuArea(
+  portrait: boolean,
+  opts: { title: boolean; split?: { share: number; vertical: boolean }; look?: Look },
+): Area {
+  const stage = stageSize(portrait)
+  const edge = chrome(opts.look)
+  let w = stage.w - STAGE_PAD * 2
+  let h = stage.h - STAGE_PAD * 2 - edge.top - edge.bottom
+  if (opts.split) {
+    const keep = 1 - opts.split.share / 100
+    if (opts.split.vertical) h = stage.h * keep - STAGE_PAD * 2 - edge.top - edge.bottom
+    else w = stage.w * keep - STAGE_PAD * 2
+  }
+  if (opts.title) h -= TITLE_H
+  return { w, h: Math.max(120, h) }
+}
+
+export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: { share: number; vertical: boolean }): MenuFit {
+  const sections = pickSections(ctx.sections, config.sections)
+  const rows = menuRows(sections, ctx.items)
+  const anyPhoto = rows.some((r) => r.type === 'item' && r.item.imageId)
+  return fitMenu({
+    rows,
+    area: menuArea(ctx.portrait, { title: config.title !== '', split, look: ctx.look }),
+    size: config.size,
+    columns: config.columns,
+    twoLine: config.details,
+    photos: config.photos && anyPhoto,
+  })
+}
+
+export function cardItems(sections: Section[], items: Item[], pick: 'all' | string[]): Item[] {
+  return pickSections(sections, pick).flatMap((s) => visibleItems(s, items))
+}
+
+export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
+  const base = { slide, durationSec: slide.durationSec }
+  if (slide.layout === 'menu' || slide.layout === 'menu-media') {
+    const side = slide.layout === 'menu-media' ? configFor({ ...slide, layout: 'menu-media' }) : null
+    const split = side ? { share: side.share, vertical: splitsVertically(side.side, ctx.portrait) } : undefined
+    const menu = fitMenuSlide(configFor({ ...slide, layout: 'menu' }), ctx, split)
+    const pages = Math.max(1, menu.pages.length)
+    return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, menu }))
+  }
+  if (slide.layout === 'cards') {
+    const config = configFor({ ...slide, layout: 'cards' })
+    const cards = fitCards(cardItems(ctx.sections, ctx.items, config.sections), ctx.portrait, config.size)
+    const pages = Math.max(1, cards.pages.length)
+    return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, cards }))
+  }
+  return [{ ...base, page: 0, pages: 1 }]
+}
+
+/** Slides that are in play at `nowMs`: switched on and not past their time. */
+export function activeSlides(slides: Slide[], nowMs: number): Slide[] {
+  const live = slides.filter((s) => s.enabled && (s.expiresAt === null || s.expiresAt > nowMs))
+  // A temporary slide marked solo takes the screen to itself while it lasts.
+  const solo = live.filter((s) => s.until !== null && s.solo)
+  return (solo.length > 0 ? solo : live).sort((a, b) => a.position - b.position)
+}
+
+export function buildFrames(slides: Slide[], ctx: FrameContext, nowMs = Date.now()): Frame[] {
+  return activeSlides(slides, nowMs).flatMap((slide) => slideFrames(slide, ctx))
+}

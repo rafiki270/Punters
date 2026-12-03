@@ -1,0 +1,54 @@
+[project]
+name = "punters"
+
+[defaults]
+hosts = ["any"]
+requires = ["node>=24"]
+
+[recipes.check]
+description = "Install locked dependencies, typecheck, run the tests and build the web app"
+cpu = 4
+memory = "4GiB"
+disk = "4GiB"
+timeout = "20m"
+artifacts = ["web/dist/**"]
+steps = [
+  { name = "install", run = "node scripts/ci.mjs install" },
+  { name = "typecheck", needs = ["install"], run = "node scripts/ci.mjs typecheck" },
+  { name = "test", needs = ["install"], run = "node scripts/ci.mjs test" },
+  { name = "build", needs = ["typecheck"], run = "node scripts/ci.mjs build" },
+]
+
+[recipes.test]
+description = "Install locked dependencies and run the tests"
+cpu = 2
+memory = "2GiB"
+disk = "4GiB"
+timeout = "15m"
+steps = [
+  { name = "install", run = "node scripts/ci.mjs install" },
+  { name = "test", needs = ["install"], run = "node scripts/ci.mjs test" },
+]
+
+[recipes.typecheck]
+description = "Install locked dependencies and typecheck every workspace"
+cpu = 2
+memory = "3GiB"
+disk = "4GiB"
+timeout = "15m"
+steps = [
+  { name = "install", run = "node scripts/ci.mjs install" },
+  { name = "typecheck", needs = ["install"], run = "node scripts/ci.mjs typecheck" },
+]
+
+[recipes.backend]
+description = "Typecheck and test the shared logic and the server"
+cpu = 2
+memory = "3GiB"
+disk = "4GiB"
+timeout = "15m"
+steps = [
+  { name = "install", run = "node scripts/ci.mjs install" },
+  { name = "typecheck", needs = ["install"], run = "node scripts/ci.mjs typecheck-backend" },
+  { name = "test", needs = ["install"], run = "node scripts/ci.mjs test" },
+]
