@@ -3,7 +3,7 @@ import path from 'node:path'
 import { type Media, type MediaSource, type MediaVariant, type Picture, slidePictureIds } from '@punters/shared'
 import { mediaDir } from '../config.ts'
 import type { Db, Row } from '../db.ts'
-import { notFound } from '../errors.ts'
+import { UserError, notFound } from '../errors.ts'
 import { listItems } from './menu.ts'
 import { listSlides } from './screens.ts'
 import { getVenue, parse } from './venue.ts'
@@ -71,7 +71,10 @@ export function variantPath(venueId: string, media: Media, label: MediaVariant['
 /** Human-readable places a picture is used, so deleting it is never a surprise. */
 export function mediaUsage(db: Db, venueId: string, mediaId: string): string[] {
   const used: string[] = []
-  for (const item of listItems(db, venueId)) if (item.imageId === mediaId) used.push(`Photo of ${item.name}`)
+  for (const item of listItems(db, venueId)) {
+    if (item.imageId === mediaId) used.push(`Photo of ${item.name}`)
+    if (item.badgeId === mediaId) used.push(`Badge for ${item.name}`)
+  }
   const look = getVenue(db, venueId).look
   if (look.logoId === mediaId) used.push('Your logo')
   if (look.backgroundId === mediaId) used.push('Your background')
@@ -103,9 +106,13 @@ export function deleteMedia(db: Db, venueId: string, mediaId: string): void {
 /** Points everything that used one picture at another: item photos, the logo, the background and slides. */
 export function replaceUses(db: Db, venueId: string, fromId: string, toId: string): number {
   getMedia(db, venueId, fromId)
-  getMedia(db, venueId, toId)
+  const replacement = getMedia(db, venueId, toId)
   let changed = 0
   db.tx(() => {
+    const badges = listItems(db, venueId).filter((item) => item.badgeId === fromId)
+    if (badges.length && replacement.kind !== 'image') throw new UserError('A beer badge needs a picture.')
+    changed += badges.length
+    db.run('UPDATE item SET badge_id = ? WHERE badge_id = ? AND venue_id = ?', toId, fromId, venueId)
     changed += listItems(db, venueId).filter((i) => i.imageId === fromId).length
     db.run('UPDATE item SET image_id = ? WHERE image_id = ? AND venue_id = ?', toId, fromId, venueId)
     const look = { ...getVenue(db, venueId).look }

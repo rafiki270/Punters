@@ -4,6 +4,9 @@ import {
   type Item,
   type Media,
   type Picture as PictureArea,
+  type Section,
+  displayedPrices,
+  panelRects, PANEL_PAD,
   type Venue,
   STAGE_LONG,
   STAGE_SHORT,
@@ -12,11 +15,12 @@ import {
 } from '@punters/shared'
 import type { CSSProperties } from 'react'
 import { MenuList } from './MenuList.tsx'
-import { Picture, type Want } from './Picture.tsx'
+import { Picture, pickUrl, type Want } from './Picture.tsx'
 
 export interface LayoutProps {
   frame: Frame
   venue: Venue
+  sections: Section[]
   items: Item[]
   media: Map<string, Media>
   portrait: boolean
@@ -38,6 +42,12 @@ function Area({ area, props, want, label }: { area: PictureArea | undefined; pro
       />
     </div>
   )
+}
+
+function ItemBadge({ item, props }: { item: Item; props: LayoutProps }) {
+  const badge = item.badgeId && props.media.get(item.badgeId)
+  if (!badge || !props.sections.some((section) => section.id === item.sectionId && section.kind === 'tap')) return null
+  return <img className="item-title-badge" src={pickUrl(badge, 'thumb')} alt="" style={{ width: `calc(var(--u) * ${item.badgeSize ?? 56})` }} />
 }
 
 function Title({ text }: { text: string }) {
@@ -75,6 +85,21 @@ export function MenuMediaSlide(props: LayoutProps & { config: ConfigOf['menu-med
   )
 }
 
+export function PanelsSlide(props: LayoutProps & { config: ConfigOf['panels'] }) {
+  const { frame, config } = props
+  return <div className="s-fill">{panelRects(config.shape, config.share).map((rect, i) => {
+    const panel = config.panels[i]!
+    const fit = frame.panels?.[i]
+    const bounds = { left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }
+    return <div key={i} className="stage-panel" aria-label={rect.label} style={bounds}>
+      {panel.type === 'menu' && fit ? <div className="s-pad" style={{ padding: `calc(var(--u) * ${PANEL_PAD})` }}>
+        <Title text={panel.title} />
+        <div className="s-body"><MenuList fit={fit} page={frame.page % Math.max(1, fit.pages.length)} venue={props.venue} media={props.media} photos={panel.photos} /></div>
+      </div> : <Area area={config.pictures[i]} props={props} want="lg" label="Choose a picture" />}
+    </div>
+  })}</div>
+}
+
 export function CardsSlide(props: LayoutProps & { config: ConfigOf['cards'] }) {
   const { frame, config, venue, portrait } = props
   const fit = frame.cards
@@ -83,7 +108,12 @@ export function CardsSlide(props: LayoutProps & { config: ConfigOf['cards'] }) {
   // Card text scales with the card: more cards across, smaller words.
   const cardFont = Math.max(15, Math.min(34, (((portrait ? STAGE_SHORT : STAGE_LONG) - 88) / fit.columns) * 0.085))
   const style = { '--cols': fit.columns, '--rows': fit.rowsPerPage, '--card-font': cardFont } as CSSProperties
-  const decimals = needsDecimals(fit.pages.flat().flatMap((item) => Object.values(item.prices).slice(0, 1)), venue.currency)
+  const pricesFor = (item: Item) => {
+    const section = props.sections.find((s) => s.id === item.sectionId)
+    if (section?.kind === 'tap') return displayedPrices(section, item)
+    return Object.entries(item.prices).slice(0, 1).map(([key, amount]) => ({ key, label: '', amount }))
+  }
+  const decimals = needsDecimals(fit.pages.flat().flatMap((item) => pricesFor(item).map((p) => p.amount)), venue.currency)
   return (
     <div className="s-pad">
       <Title text={config.title} />
@@ -93,7 +123,7 @@ export function CardsSlide(props: LayoutProps & { config: ConfigOf['cards'] }) {
         ) : (
           <div className="cards" style={style}>
             {page.map((item) => {
-              const price = Object.values(item.prices)[0]
+              const prices = pricesFor(item)
               const photo = item.imageId ? props.media.get(item.imageId) : undefined
               const detail = item.description || [item.maker, item.style].filter(Boolean).join(' · ')
               return (
@@ -104,9 +134,9 @@ export function CardsSlide(props: LayoutProps & { config: ConfigOf['cards'] }) {
                     </div>
                   )}
                   <div className="card-text">
-                    <span className="card-name">{item.name}</span>
+                    <span className="card-name"><ItemBadge item={item} props={props} />{item.name}</span>
                     {!photo && detail && <span className="card-desc">{detail}</span>}
-                    {price !== undefined && <span className="card-price">{formatPrice(price, venue.currency, venue.locale, decimals)}</span>}
+                    {prices.length > 0 && <span className="card-price">{prices.map(({ label, amount }) => [label, formatPrice(amount, venue.currency, venue.locale, decimals)].filter(Boolean).join(' ')).join(' · ')}</span>}
                   </div>
                 </div>
               )
@@ -122,6 +152,8 @@ export function FeatureSlide(props: LayoutProps & { config: ConfigOf['feature'] 
   const { config, venue } = props
   const item = props.items.find((i) => i.id === config.itemId)
   if (!item) return props.editing ? <div className="message"><div className="message-body">Choose the item to feature</div></div> : null
+  const section = props.sections.find((s) => s.id === item.sectionId)
+  const prices = section?.kind === 'tap' ? displayedPrices(section, item) : Object.entries(item.prices).map(([key, amount]) => ({ key, label: key, amount }))
   const facts = [item.maker, item.style, item.abv !== null ? `${item.abv}%` : ''].filter(Boolean).join(' · ')
   return (
     <div className="feature">
@@ -130,11 +162,12 @@ export function FeatureSlide(props: LayoutProps & { config: ConfigOf['feature'] 
       </div>
       <div className="feature-text">
         {config.tagline && <div className="feature-tag">{config.tagline}</div>}
-        <div className="feature-name">{item.name}</div>
-        {(item.description || facts) && <div className="feature-desc">{item.description || facts}</div>}
+        <div className="feature-name"><ItemBadge item={item} props={props} />{item.name}</div>
+        {item.description && <div className="feature-desc">{item.description}</div>}
+        {facts && (!item.description || section?.kind === 'tap') && <div className="feature-desc">{facts}</div>}
         <div className="feature-prices">
-          {Object.entries(item.prices).map(([label, amount]) => (
-            <div className="feature-price" key={label}>
+          {prices.map(({ key, label, amount }) => (
+            <div className="feature-price" key={key}>
               {label && <small>{label}</small>}
               {formatPrice(amount, venue.currency, venue.locale, needsDecimals(Object.values(item.prices), venue.currency))}
             </div>

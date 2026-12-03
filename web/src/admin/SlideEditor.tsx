@@ -1,4 +1,5 @@
 import {
+  editablePanels, type PanelsConfig,
   ARRANGEMENT_COUNT,
   type Arrangement,
   DESIGNS,
@@ -11,6 +12,7 @@ import {
 import { type ReactNode, useState } from 'react'
 import { act } from '../lib/store.ts'
 import { Button, Dialog, Field, Input, Segmented, Switch } from '../ui/kit.tsx'
+import { PanelEditor } from './PanelEditor.tsx'
 import { DesignPicker } from './DesignPicker.tsx'
 import { MediaPicker, Thumb } from './MediaPicker.tsx'
 import { SlidePreview, useSlideFrames } from './Preview.tsx'
@@ -26,6 +28,7 @@ type Config = Record<string, any>
 
 /** The slide on the left, exactly as the TV will draw it; its settings on the right. Every change shows at once. */
 export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
+  const [selectedPanel, selectPanel] = useState(0)
   const [page, setPage] = useState(0)
   const [choosing, setChoosing] = useState(false)
   const config = slideConfig(slide.layout, slide.config) as Config
@@ -46,6 +49,16 @@ export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
 
   const changeDesign = (designId: string) => {
     const next = DESIGNS.find((d) => d.id === designId)!
+    if (next.layout === 'panels') {
+      const old = editablePanels(slide, portrait)
+      const fresh = slideConfig('panels', next.config)
+      const panels = fresh.panels.map((p, i) => old.panels[i] ?? p)
+      update({ layout: 'panels', config: { ...fresh, panels, pictures: fresh.pictures.map((p, i) => old.pictures[i] ?? p) } })
+      setChoosing(false)
+      selectPanel(0)
+      setPage(0)
+      return
+    }
     // Pictures already chosen move into the new layout's picture areas.
     const had: Picture[] = config.pictures ?? []
     const pictures = (next.config.pictures as Picture[] | undefined)?.map((area, i) => ({ ...area, id: had[i]?.id ?? null, fit: had[i]?.fit ?? area.fit }))
@@ -75,8 +88,11 @@ export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
         <div className="editor-side">
           <Group title="Layout">
             <Button onClick={() => setChoosing(true)}>Change layout</Button>
+            {(slide.layout === 'menu-media' || slide.layout === 'pictures') &&
+              <Button onClick={() => update({ layout: 'panels', config: editablePanels(slide, portrait) })}>Edit individual panels</Button>}
           </Group>
 
+          {slide.layout === 'panels' && <PanelEditor snap={snap} config={config as PanelsConfig} selected={selectedPanel} select={selectPanel} set={set} pages={frames[0]?.panels?.[selectedPanel]?.pages.length ?? 1} seconds={slide.durationSec} font={frames[0]?.panels?.[selectedPanel]?.font ?? 30} autoFont={frames[0]?.panels?.[selectedPanel]?.autoFont ?? 30} />}
           {(slide.layout === 'menu' || slide.layout === 'menu-media') && <MenuControls snap={snap} config={config} set={set} pages={frames.length} font={frames[0]?.menu?.font ?? 30} autoFont={frames[0]?.menu?.autoFont ?? 30} seconds={slide.durationSec} />}
           {slide.layout === 'menu-media' && (
             <Group title="Pictures beside the menu">
@@ -217,7 +233,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Which sections a list shows: the whole menu, or the ones ticked. */
-function Sections({ snap, value, onChange }: { snap: Snapshot; value: 'all' | string[]; onChange: (value: 'all' | string[]) => void }) {
+export function Sections({ snap, value, onChange }: { snap: Snapshot; value: 'all' | string[]; onChange: (value: 'all' | string[]) => void }) {
   const all = value === 'all'
   const picked = all ? snap.sections.map((s) => s.id) : value
   return (
@@ -252,7 +268,7 @@ function fitNote(pages: number, seconds: number, percent: number | null): string
   return `${pages} pages. The screen turns the page every ${seconds} seconds${why}.${size}`
 }
 
-function MenuControls({ snap, config, set, pages, font, autoFont, seconds }: { snap: Snapshot; config: Config; set: (patch: Config) => void; pages: number; font: number; autoFont: number; seconds: number }) {
+export function MenuControls({ snap, config, set, pages, font, autoFont, seconds }: { snap: Snapshot; config: Config; set: (patch: Config) => void; pages: number; font: number; autoFont: number; seconds: number }) {
   const manual = config.size !== 'auto'
   const percent = manual ? Math.round((font / autoFont) * 100) : null
   return (
@@ -280,7 +296,7 @@ function MenuControls({ snap, config, set, pages, font, autoFont, seconds }: { s
           ]}
         />
       </Field>
-      <Switch checked={config.details} onChange={(details) => set({ details })} label="Second line: maker, strength or description" />
+      <Switch checked={config.details} onChange={(details) => set({ details })} label="Show descriptions and drink details" />
       <Switch checked={config.photos} onChange={(photos) => set({ photos })} label="Small photos beside items that have one" />
       <Field label="Heading across the top (optional)">
         <Input value={config.title} onCommit={(title) => set({ title })} placeholder="Such as “Today’s menu”" />
@@ -310,7 +326,7 @@ function CardsControls({ snap, config, set, pages, columns }: { snap: Snapshot; 
 }
 
 /** One row per picture area: choose the picture, and whether it fills the area or fits inside it. */
-function PictureAreas({ snap, pictures, onChange }: { snap: Snapshot; pictures: Picture[]; onChange: (pictures: Picture[]) => void }) {
+export function PictureAreas({ snap, pictures, onChange }: { snap: Snapshot; pictures: Picture[]; onChange: (pictures: Picture[]) => void }) {
   const [picking, setPicking] = useState<number | null>(null)
   const change = (index: number, patch: Partial<Picture>) => onChange(pictures.map((p, i) => (i === index ? { ...p, ...patch } : p)))
   return (

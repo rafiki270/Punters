@@ -24,7 +24,9 @@ branch (tag `v1-archive`). What v2 has to be is written down in
 - **See it before the customers do.** Every preview is drawn by the same code as
   the TV, on the same clock. Plan a wall of screens and watch it before a single
   TV is connected.
-- **15 designs, 16 layouts.** Change any colour or font with a click and watch
+- **Editable layout panels.** Pick a split, tap a panel and choose a picture or menu sections. Each list turns its own pages on landscape and portrait TVs.
+- **Beer badges and servings.** Upload a circular badge, choose its size, and add tasting notes above the brewery and style. Set the two serving names in Settings or override them on a beer. Only priced servings appear.
+- **15 designs.** Change any colour or font with a click and watch
   your real menu change. Nothing reaches the TVs until you say so.
 - **Pictures that load fast.** Every upload is kept once and shrunk copies are made
   for lists and screens. Crop, resize and reshape them in the library.

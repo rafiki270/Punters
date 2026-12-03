@@ -49,7 +49,10 @@ export function MediaPicker({ snap, title = 'Choose a picture', imagesOnly, onPi
   const list = snap.media.filter((m) => (!imagesOnly || m.kind === 'image') && m.name.toLowerCase().includes(query.toLowerCase()))
   const add = async (files: File[]) => {
     const added = await uploadFiles(files, setProgress)
-    if (added.length === 1 && added[0]) onPick(added[0])
+    if (added.length === 1 && added[0]) {
+      if (imagesOnly && added[0].kind !== 'image') toast('Choose an image for this field.', 'error')
+      else onPick(added[0])
+    }
   }
   return (
     <Dialog title={title} size="wide" onClose={onClose}>

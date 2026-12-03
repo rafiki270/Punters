@@ -28,12 +28,16 @@ export type ItemTag = (typeof ITEM_TAGS)[number]
 export const ITEM_STATUSES = ['on', 'out', 'off'] as const
 export type ItemStatus = (typeof ITEM_STATUSES)[number]
 
+export const ServingNames = z.record(z.string(), z.string().trim().max(24))
+export const BadgeSize = z.union([z.literal(32), z.literal(56), z.literal(84)])
+
 export const Section = z.object({
   id: Id,
   name: z.string().min(1).max(80),
   kind: z.enum(SECTION_KINDS),
   position: z.number().int(),
   /** Column headings for prices, e.g. ["Pint", "Half"]. Empty means one price. */
+  servingNames: ServingNames.optional(),
   priceLabels: z.array(z.string().min(1).max(24)).max(4),
   /** Prefilled into a new item: label -> minor units ("" is the single price). */
   defaultPrices: z.record(z.string(), z.number().int().nonnegative()),
@@ -58,6 +62,9 @@ export const Item = z.object({
   /** label -> minor units. The single price uses the key "". */
   prices: z.record(z.string(), z.number().int().nonnegative()),
   imageId: Id.nullable(),
+  badgeId: Id.nullable().optional(),
+  badgeSize: BadgeSize.optional(),
+  servingNames: ServingNames.optional(),
   tags: z.array(z.enum(ITEM_TAGS)),
   /** Colour swatch, used for the beer colour in tap lists. */
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
@@ -222,7 +229,7 @@ export type Venue = z.infer<typeof Venue>
 
 // ---------- Screens and slides ----------
 
-export const LAYOUT_IDS = ['menu', 'menu-media', 'cards', 'feature', 'media', 'pictures', 'message'] as const
+export const LAYOUT_IDS = ['menu', 'menu-media', 'cards', 'feature', 'media', 'pictures', 'message', 'panels'] as const
 export type LayoutId = (typeof LAYOUT_IDS)[number]
 
 export const Slide = z.object({

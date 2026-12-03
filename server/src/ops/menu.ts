@@ -1,4 +1,4 @@
-import { ITEM_STATUSES, ITEM_TAGS, SECTION_KINDS } from '@punters/shared'
+import { BadgeSize, ServingNames, ITEM_STATUSES, ITEM_TAGS, SECTION_KINDS } from '@punters/shared'
 import { z } from 'zod'
 import { UserError } from '../errors.ts'
 import {
@@ -28,6 +28,9 @@ const ItemFields = {
   prices: Prices.optional().describe(
     'Price in minor units (pence, cents) for each of the section\'s price labels, e.g. {"Pint": 620, "Half": 320}. Use the key "" when the section has a single price.',
   ),
+  badgeId: z.string().min(1).nullable().optional().describe("Circular beer badge from the venue media library."),
+  badgeSize: BadgeSize.optional().describe("TV badge diameter in stage units."),
+  servingNames: ServingNames.optional().describe("Override serving names by price key. An empty name shows just the amount."),
   imageId: z.string().nullable().optional(),
   tags: z.array(z.enum(ITEM_TAGS)).optional(),
   color: Color.nullable().optional().describe('Colour swatch, e.g. the colour of a beer.'),
@@ -51,6 +54,7 @@ defineOp({
     name: z.string().min(1).max(80).optional(),
     kind: z.enum(SECTION_KINDS).optional(),
     priceLabels: z.array(z.string().min(1).max(24)).max(4).optional(),
+    servingNames: ServingNames.optional().describe("Default beer serving names by price key, in display order from priceLabels."),
     defaultPrices: Prices.optional(),
     soldOut: z.enum(['strike', 'hide']).optional(),
     taps: z.number().int().min(0).max(400).optional(),

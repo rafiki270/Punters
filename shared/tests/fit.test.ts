@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  DEFAULT_LOOK,
+  DEFAULT_LOOK, PANEL_SHAPES, panelRects, rowTracks, displayedPrices,
   DESIGNS,
   MIN_FONT,
   TEMPLATES,
@@ -187,4 +187,43 @@ test('designs: fifteen, each with its own fonts and colours, all recolourable', 
 
 test('an unreadable stored config falls back to defaults', () => {
   assert.deepEqual(slideConfig('menu', { columns: 'lots', size: -4 }), slideConfig('menu', {}))
+})
+
+test('beer labels, blank prices, zero and a third serving keep their price keys', () => {
+  const section = { ...taps, priceLabels: ['Half', 'Pint', 'Third'], servingNames: { Half: '0.3 L', Pint: '0.5 L' } }
+  const beer = item('a', section.id, { servingNames: { Pint: '' }, prices: { Third: 210, Pint: 0, Half: 310 } })
+  const prices = (i: typeof beer) => displayedPrices(section, i).map((p) => [p.label, p.amount])
+  assert.deepEqual(prices(beer), [['0.3 L', 310], ['', 0]])
+  assert.deepEqual(prices({ ...beer, prices: { Third: 210 } }), [['Third', 210]])
+})
+
+test('badged beers get enough row tracks, including across page breaks', () => {
+  const list = beers(70).map((b, i) => ({ ...b, badgeId: 'badge', badgeSize: i % 2 ? 84 as const : 32 as const, description: 'Citrus and pine', maker: 'Brewery' }))
+  const fit = fitMenuSlide(menu(), { sections: [taps], items: list, portrait: false })
+  assert.ok(fit.pages.length > 1)
+  for (const column of fit.pages.flat()) assert.ok(column.reduce((sum, row) => sum + rowTracks(row, fit.rowHeight), 0) <= fit.rows)
+  assert.equal(fit.pages.flat(2).filter((r) => r.type === 'item').length, list.length)
+})
+
+test('panels tile every orientation and paginate only selected menu sections', () => {
+  for (const shape of PANEL_SHAPES) {
+    const rects = panelRects(shape)
+    assert.ok(Math.abs(rects.reduce((sum, r) => sum + r.w * r.h, 0) - 1) < .000001)
+    for (const [i, a] of rects.entries()) for (const b of rects.slice(i + 1)) {
+      assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)
+    }
+  }
+  const split = slide('s', { layout:'panels', config:{ shape:'big-top', panels:[
+    {type:'picture'}, {type:'menu', sections:['taps']}, {type:'menu', sections:['cocktails']},
+  ], pictures:[{id:'poster'}] } })
+  for (const portrait of [true, false]) {
+    const frames = buildFrames([split], { sections:[taps,cocktails], items:[...beers(70),item('c','cocktails')], portrait })
+    assert.ok(frames.length > 1)
+    const fits = frames[0]!.panels!
+    assert.equal(fits[0], null)
+    assert.equal(fits[1]!.pages.flat(2).filter((r) => r.type === 'item').length, 70)
+    assert.equal(fits[2]!.pages.flat(2).filter((r) => r.type === 'item').length, 1)
+    assert.equal(frames.length, fits[1]!.pages.length)
+  }
+  assert.deepEqual(slidePictureIds(split), ['poster'])
 })

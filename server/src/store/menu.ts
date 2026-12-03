@@ -9,6 +9,7 @@ const toSection = (row: Row): Section => ({
   name: String(row.name),
   kind: row.kind as SectionKind,
   position: Number(row.position),
+  servingNames: parse(row.serving_names, {}),
   priceLabels: parse<string[]>(row.price_labels, []),
   defaultPrices: parse<Record<string, number>>(row.default_prices, {}),
   soldOut: row.sold_out === 'hide' ? 'hide' : 'strike',
@@ -25,6 +26,9 @@ const toItem = (row: Row): Item => ({
   origin: String(row.origin),
   description: String(row.description),
   prices: parse<Record<string, number>>(row.prices, {}),
+  servingNames: parse(row.serving_names, {}),
+  badgeId: row.badge_id === null ? null : String(row.badge_id),
+  badgeSize: Number(row.badge_size) as Item['badgeSize'],
   imageId: row.image_id === null ? null : String(row.image_id),
   tags: parse<Item['tags']>(row.tags, []),
   color: row.color === null ? null : String(row.color),
@@ -73,13 +77,14 @@ export function updateSection(db: Db, venueId: string, sectionId: string, patch:
   const next = { ...current, ...patch }
   db.tx(() => {
     db.run(
-      'UPDATE section SET name = ?, kind = ?, price_labels = ?, default_prices = ?, sold_out = ?, taps = ? WHERE id = ?',
+      'UPDATE section SET name = ?, kind = ?, price_labels = ?, default_prices = ?, sold_out = ?, taps = ?, serving_names = ? WHERE id = ?',
       next.name.trim() || current.name,
       next.kind,
       JSON.stringify(next.priceLabels),
       JSON.stringify(next.defaultPrices),
       next.soldOut,
       next.taps,
+      JSON.stringify(next.servingNames ?? {}),
       sectionId,
     )
     // Fewer taps: whatever was on the removed taps goes back to the library.
@@ -104,16 +109,23 @@ export function reorder(db: Db, table: 'section' | 'item' | 'slide' | 'screen', 
 
 export type ItemInput = Partial<Omit<Item, 'id' | 'sectionId' | 'position'>> & { name: string }
 
+function checkBadge(db: Db, venueId: string, badgeId: string | null | undefined) {
+  if (badgeId && !db.get("SELECT id FROM media WHERE id = ? AND venue_id = ? AND kind = 'image'", badgeId, venueId)) {
+    throw new UserError('Choose a picture from this venue for the beer badge.')
+  }
+}
+
 export function addItem(db: Db, venueId: string, sectionId: string, input: ItemInput): Item {
   const section = getSection(db, venueId, sectionId)
+  checkBadge(db, venueId, input.badgeId)
   const name = input.name.trim()
   if (!name) throw new UserError('Give the item a name.')
   const itemId = id('it')
   const now = Date.now()
   const next = db.get<{ n: number }>('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM item WHERE section_id = ?', sectionId)
   db.run(
-    `INSERT INTO item (id, venue_id, section_id, name, maker, style, abv, origin, description, prices, image_id, tags, color, tap, status, position, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+    `INSERT INTO item (id, venue_id, section_id, name, maker, style, abv, origin, description, prices, image_id, tags, color, tap, status, position, created_at, updated_at, badge_id, badge_size, serving_names)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
     itemId,
     venueId,
     sectionId,
@@ -132,11 +144,15 @@ export function addItem(db: Db, venueId: string, sectionId: string, input: ItemI
     next?.n ?? 0,
     now,
     now,
+    input.badgeId ?? null,
+    input.badgeSize ?? 56,
+    JSON.stringify(input.servingNames ?? {}),
   )
   return getItem(db, venueId, itemId)
 }
 
 export function updateItem(db: Db, venueId: string, itemId: string, patch: Partial<Omit<Item, 'id'>>): Item {
+  checkBadge(db, venueId, patch.badgeId)
   const current = getItem(db, venueId, itemId)
   const next = { ...current, ...patch }
   if (patch.sectionId && patch.sectionId !== current.sectionId) {
@@ -145,7 +161,7 @@ export function updateItem(db: Db, venueId: string, itemId: string, patch: Parti
   }
   db.run(
     `UPDATE item SET section_id = ?, name = ?, maker = ?, style = ?, abv = ?, origin = ?, description = ?, prices = ?,
-       image_id = ?, tags = ?, color = ?, tap = ?, status = ?, updated_at = ? WHERE id = ?`,
+       badge_id = ?, badge_size = ?, serving_names = ?, image_id = ?, tags = ?, color = ?, tap = ?, status = ?, updated_at = ? WHERE id = ?`,
     next.sectionId,
     next.name.trim() || current.name,
     next.maker,
@@ -154,6 +170,9 @@ export function updateItem(db: Db, venueId: string, itemId: string, patch: Parti
     next.origin,
     next.description,
     JSON.stringify(next.prices),
+    next.badgeId ?? null,
+    next.badgeSize ?? 56,
+    JSON.stringify(next.servingNames ?? {}),
     next.imageId,
     JSON.stringify(next.tags),
     next.color,

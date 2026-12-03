@@ -12,7 +12,7 @@ import {
   resolveLook,
 } from '@punters/shared'
 import { type CSSProperties, useMemo } from 'react'
-import { CardsSlide, FeatureSlide, type LayoutProps, MediaSlide, MenuMediaSlide, MenuSlide, MessageSlide, PicturesSlide } from './Layouts.tsx'
+import { PanelsSlide, CardsSlide, FeatureSlide, type LayoutProps, MediaSlide, MenuMediaSlide, MenuSlide, MessageSlide, PicturesSlide } from './Layouts.tsx'
 import { pickUrl } from './Picture.tsx'
 import './fonts.ts'
 import './stage.css'
@@ -52,7 +52,7 @@ export function Stage({ data, frame, portrait, look: lookOverride, editing = fal
   const media = useMemo(() => new Map(data.media.map((m) => [m.id, m])), [data.media])
   const layout = frame?.slide.layout
   // Pictures run edge to edge and carry the logo only when asked; lists always make room for it.
-  const fullBleed = layout === 'media' || layout === 'pictures' || layout === 'message' || layout === 'feature'
+  const fullBleed = layout === 'panels' || layout === 'media' || layout === 'pictures' || layout === 'message' || layout === 'feature'
   const config = frame ? (configFor(frame.slide) as { logo?: boolean }) : null
   const showLogo = look.logoId !== null && look.logoPosition !== 'none' && (!fullBleed || config?.logo === true || frame === null)
   const logo = showLogo ? media.get(look.logoId!) : undefined
@@ -72,7 +72,7 @@ export function Stage({ data, frame, portrait, look: lookOverride, editing = fal
     '--logo-h': LOGO_H[look.logoSize],
     ...style,
   } as CSSProperties
-  const props: LayoutProps | null = frame ? { frame, venue: data.venue, items: data.items, media, portrait, editing, small } : null
+  const props: LayoutProps | null = frame ? { frame, venue: data.venue, items: data.items, sections: data.sections, media, portrait, editing, small } : null
   return (
     <div
       className={`stage${className ? ` ${className}` : ''}`}
@@ -109,6 +109,8 @@ export function Stage({ data, frame, portrait, look: lookOverride, editing = fal
 function Slide({ props }: { props: LayoutProps }) {
   const { slide } = props.frame
   switch (slide.layout) {
+    case 'panels':
+      return <PanelsSlide {...props} config={configFor({ ...slide, layout: 'panels' })} />
     case 'menu':
       return <MenuSlide {...props} config={configFor({ ...slide, layout: 'menu' })} />
     case 'menu-media':

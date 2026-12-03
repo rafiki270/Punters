@@ -3,6 +3,7 @@
  * for a while: a slide, or one page of a slide whose list ran past one page.
  * The admin preview and the TV both build frames with this, from the same data.
  */
+import { panelRects, PANEL_PAD } from './panels.ts'
 import { configFor } from './layouts.ts'
 import type { MenuConfig } from './layouts.ts'
 import type { Item, Look, Screen, Section, Slide } from './types.ts'
@@ -36,6 +37,7 @@ export interface Frame {
   pages: number
   durationSec: number
   menu?: MenuFit
+  panels?: (MenuFit | null)[]
   cards?: CardsFit
 }
 
@@ -121,15 +123,15 @@ export function menuCorner(portrait: boolean, opts: { title: boolean; split?: Sp
   return height > 0 ? { at, height } : undefined
 }
 
-export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: Split): MenuFit {
+export function fitMenuSlide(config: MenuConfig, ctx: FrameContext, split?: Split, panelArea?: Area): MenuFit {
   const sections = pickSections(ctx.sections, config.sections)
   const rows = menuRows(sections, ctx.items)
   const anyPhoto = rows.some((r) => r.type === 'item' && r.item.imageId)
   const where = { title: config.title !== '', split, look: ctx.look }
   return fitMenu({
     rows,
-    area: menuArea(ctx.portrait, where),
-    corner: menuCorner(ctx.portrait, where),
+    area: panelArea ?? menuArea(ctx.portrait, where),
+    corner: panelArea ? undefined : menuCorner(ctx.portrait, where),
     size: config.size,
     columns: config.columns,
     twoLine: config.details,
@@ -149,6 +151,20 @@ export function slideFrames(slide: Slide, ctx: FrameContext): Frame[] {
     const menu = fitMenuSlide(configFor({ ...slide, layout: 'menu' }), ctx, split)
     const pages = Math.max(1, menu.pages.length)
     return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, menu }))
+  }
+  if (slide.layout === 'panels') {
+    const config = configFor({ ...slide, layout: 'panels' })
+    const stage = stageSize(ctx.portrait)
+    const panels = panelRects(config.shape, config.share).map((rect, i) => {
+      const panel = config.panels[i]!
+      if (panel.type === 'picture') return null
+      return fitMenuSlide(panel, ctx, undefined, {
+        w: rect.w * stage.w - 2 * PANEL_PAD,
+        h: rect.h * stage.h - 2 * PANEL_PAD - (panel.title ? TITLE_H : 0),
+      })
+    })
+    const pages = Math.max(1, ...panels.map((fit) => fit?.pages.length ?? 0))
+    return Array.from({ length: pages }, (_, page) => ({ ...base, page, pages, panels }))
   }
   if (slide.layout === 'cards') {
     const config = configFor({ ...slide, layout: 'cards' })

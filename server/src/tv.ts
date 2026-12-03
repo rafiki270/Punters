@@ -34,7 +34,10 @@ export function tvFeed(app: App, device: Device): TvFeed {
   const items = listItems(db, venueId).filter((i) => i.status !== 'off')
   const wanted = new Set<string>()
   for (const id of [venue.look.logoId, venue.look.backgroundId]) if (id) wanted.add(id)
-  for (const item of items) if (item.imageId) wanted.add(item.imageId)
+  for (const item of items) {
+    if (item.imageId) wanted.add(item.imageId)
+    if (item.badgeId) wanted.add(item.badgeId)
+  }
   for (const slide of activeSlides(slides, 0)) for (const id of slidePictureIds(slide)) wanted.add(id)
   const media: Media[] = listMedia(db, venueId).filter((m) => wanted.has(m.id))
   return {

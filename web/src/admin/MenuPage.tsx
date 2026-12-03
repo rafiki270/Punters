@@ -1,3 +1,4 @@
+import { servingKeys, servingName } from '@punters/shared'
 import {
   type Item,
   type ItemStatus,
@@ -145,19 +146,19 @@ function SectionView({ snap, section }: { snap: Snapshot; section: Section }) {
 
 /** One box per price column. Empty means that size is not sold. */
 export function PriceBoxes({ snap, section, item }: { snap: Snapshot; section: Section; item: Item }) {
-  const labels = section.priceLabels.length > 0 ? section.priceLabels : ['']
+  const labels = servingKeys(section)
   const { currency } = snap.venue
   return (
-    <span className="price-boxes">
+    <span className="price-boxes" data-beer={section.kind === 'tap' ? '' : undefined}>
       {labels.map((label) => (
         <label key={label} className="price-box">
-          {label && <span>{label}</span>}
+          <span>{servingName(section, label, item)}</span>
           <Input
             className="input-price"
             inputMode="decimal"
             value={priceInput(item.prices[label], currency)}
             placeholder="0.00"
-            ariaLabel={`${item.name} ${label || 'price'}`}
+            ariaLabel={`${item.name} ${servingName(section, label, item) || 'price'}`}
             onCommit={(text) => {
               const parsed = parsePrice(text, currency)
               if (parsed === undefined) return toast('That price could not be read. Use numbers, like 6.50.', 'error')
@@ -175,6 +176,7 @@ export function PriceBoxes({ snap, section, item }: { snap: Snapshot; section: S
 
 /** The price column headings, shown once above a list rather than on every row. */
 export function PriceHead({ section, end }: { section: Section; end: 'tap' | 'item' }) {
+  if (section.kind === 'tap') return <div className="tap-column-spacer" aria-hidden />
   if (section.priceLabels.length === 0) return null
   return (
     <div className="list-head" aria-hidden>
