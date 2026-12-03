@@ -49,6 +49,14 @@ export function SlideEditor({ snap, slide, portrait, onClose }: Props) {
   const set = (patch: Config) => update({ config: patch })
 
   const changeDesign = (designId: string) => {
+    const preset = snap.savedDesigns?.find(d => d.id === designId)
+    if (preset) {
+      update({ layout: preset.layout, config: preset.config })
+      setChoosing(false)
+      selectPanel(0)
+      setPage(0)
+      return
+    }
     const next = DESIGNS.find((d) => d.id === designId)!
     if (next.layout === 'panels') {
       const old = editablePanels(slide, portrait)

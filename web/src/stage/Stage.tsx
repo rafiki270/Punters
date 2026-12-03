@@ -77,6 +77,8 @@ export function Stage({ data, frame, portrait, look: lookOverride, editing = fal
     <div
       className={`stage${className ? ` ${className}` : ''}`}
       style={vars}
+      data-slide-id={frame?.slide.id}
+      data-page={frame?.page}
       data-heads={resolved.template.heads}
       data-lines={lineStyle(look, resolved.template.rows)}
       data-texture={resolved.template.texture}

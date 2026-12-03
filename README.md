@@ -117,3 +117,5 @@ beside the database so its files can be imported.
 The [Automat Matuška JZP example](examples/jzp/) sets up a five-screen Czech taproom on an empty venue.
 
 On **Screens**, select a TV and press **Space** or click the eye next to its status dot to see its live picture. Press **Escape** to return.
+
+**Save design** in a screen preview or under **Look** saves the current look and editable slide layout. Its full-HD JPG appears in **Media**, where **Download the original** saves it to your device. Choose the named design in **Look** to try its colours and fonts, or in **Add a slide** to reuse its layout.

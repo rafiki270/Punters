@@ -143,7 +143,7 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
             </div>
           )}
           <div className="row-gap">
-            <a className="btn btn-plain" href={origUrl(media)} download>
+            <a className="btn btn-plain" href={origUrl(media)} download={snap.savedDesigns?.some(d => d.id === media.id) ? media.name + '.jpg' : true}>
               Download the original
             </a>
             <Button variant="danger" icon="trash" onClick={() => setTool('delete')}>

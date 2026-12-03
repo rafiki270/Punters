@@ -231,3 +231,4 @@ In a split layout each panel can show an uploaded picture or selected menu secti
 
 Venue data and media must survive a restart and a restore from one SQLite backup.
 The JZP example uses five adjacent, independently editable landscape screens.
+A selected TV opens at full size with Space or its eye button. Saving a named design keeps its editable look and layout and adds its JPG to Media.

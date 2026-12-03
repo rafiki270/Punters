@@ -1,5 +1,6 @@
 import { type Slide, type Snapshot, DESIGNS, slideConfig } from '@punters/shared'
 import { Dialog } from '../ui/kit.tsx'
+import { pickUrl } from '../stage/Picture.tsx'
 import { SlidePreview } from './Preview.tsx'
 
 interface Props {
@@ -24,6 +25,13 @@ export function DesignPicker({ snap, portrait, current, onPick, onClose }: Props
   return (
     <Dialog title="Choose a layout" size="wide" onClose={onClose}>
       <div className="designs">
+        {(snap.savedDesigns ?? []).map(d => {
+          const thumb = snap.media.find(m => m.id === d.id)
+          return <button type="button" key={d.id} className="design" onClick={() => onPick(d.id)}>
+            <div className="design-thumb">{thumb && <img className="saved-layout-thumb" src={pickUrl(thumb, 'sm')} alt="" />}</div>
+            <b>{d.name}</b>
+          </button>
+        })}
         {DESIGNS.map((design) => {
           const config = { ...design.config } as Record<string, unknown>
           if (Array.isArray(config.pictures) && sample) config.pictures = (config.pictures as { fit: string }[]).map((p) => ({ ...p, id: sample }))

@@ -1,3 +1,4 @@
+import { listDesigns, usesDesignAsset, replaceDesignAssets } from './designs.ts'
 import fs from 'node:fs'
 import { storeVariant } from '../media/persistence.ts'
 import path from 'node:path'
@@ -84,6 +85,9 @@ export function mediaUsage(db: Db, venueId: string, mediaId: string): string[] {
   if (look.backgroundId === mediaId) used.push('Your background')
   const slides = listSlides(db, venueId).filter((s) => slidePictureIds(s).includes(mediaId))
   if (slides.length > 0) used.push(slides.length === 1 ? 'A slide' : `${slides.length} slides`)
+  for (const design of listDesigns(db, venueId)) {
+    if (design.id === mediaId || usesDesignAsset(design, mediaId)) used.push(`Saved design: ${design.name}`)
+  }
   return used
 }
 
@@ -102,6 +106,7 @@ export function deleteMedia(db: Db, venueId: string, mediaId: string): void {
       const pictures = (slide.config.pictures as Picture[]).map((p) => (p.id === mediaId ? { ...p, id: null } : p))
       db.run('UPDATE slide SET config = ? WHERE id = ?', JSON.stringify({ ...slide.config, pictures }), slide.id)
     }
+    replaceDesignAssets(db, venueId, mediaId, null)
     db.run('DELETE FROM media WHERE id = ? AND venue_id = ?', mediaId, venueId)
   })
   fs.rmSync(mediaFolder(venueId, mediaId), { recursive: true, force: true })
@@ -129,6 +134,7 @@ export function replaceUses(db: Db, venueId: string, fromId: string, toId: strin
       db.run('UPDATE slide SET config = ? WHERE id = ?', JSON.stringify({ ...slide.config, pictures }), slide.id)
       changed += 1
     }
+    changed += replaceDesignAssets(db, venueId, fromId, toId)
   })
   return changed
 }

@@ -195,3 +195,5 @@ The `panels` layout stores a shape, split percentage, menu settings per panel an
 Beer badges reference image media separately from photos. Badge diameter is 32, 56 or 84 stage units. Tap prices keep stable keys. Section and item `servingNames` change display labels only. The TV displays the first two priced keys in section order. A blank label shows the amount alone.
 
 The screen tile preview opens a native modal dialog and uses the full-size `ScreenPreview` player. The eye is a sibling of the selection and drag button.
+
+`look.save_design` stores the editable look, normalized slide layout, page and orientation in the exported JPEG’s media metadata. The browser renders a fixed full-HD frame with the shared stage and rasterizes it with modern-screenshot. Renaming the JPG also renames the preset. Deleting it removes the preset from Look.
