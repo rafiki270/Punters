@@ -102,11 +102,11 @@ on the TV, so a TV that restarts with no network still shows its menu.
 ### 6. Pictures
 
 Every upload is kept as it is and as WebP copies whose longest side is 320, 640,
-1280 and 2560 px (never enlarged, transparency kept), under
+1280 and 2560 px (never enlarged, transparency kept), cached under
 `data/media/<venue>/<id>/`, served from `/files/` with immutable cache headers. Lists load the
 320 px copy; TVs load the copy that fits. Edits (crop, turn, resize), enhancements,
 reshaping and generated pictures are saved as new pictures linked to their source.
-Uploads stream to disk; nothing large is held in memory.
+Uploads stream to disk. Originals and registered variants are also stored in SQLite in 1 MiB chunks, in the transaction that creates the media row. On startup the server imports legacy files and recreates missing or truncated serving copies from SQLite.
 
 Slow picture work runs as a job (`server/src/ai/jobs.ts`): the operation returns at
 once and the result appears in the library.
@@ -140,7 +140,7 @@ a venue keeps only the references `org_ref` and `team_ref`.
 
 SQLite, in `data/punters.db`. The schema is the list of migrations in
 `server/src/migrations.ts`; append to change it. Tables: `venue`, `section`, `item`,
-`item_event` (tap and status history), `media`, `playlist`, `slide`, `device`,
+`item_event` (tap and status history), `media`, `media_chunk`, `playlist`, `slide`, `device`,
 `screen`, `job`, `token`, `setting`.
 
 Money is stored in minor units. A section defines its price columns
@@ -193,3 +193,7 @@ The web app has no automated tests yet; it is checked by hand in a browser.
 The `panels` layout stores a shape, split percentage, menu settings per panel and corresponding picture slots. The fit engine measures each list against its own rectangle. The slide advances through the longest list while shorter lists repeat. Legacy split layouts remain readable.
 
 Beer badges reference image media separately from photos. Badge diameter is 32, 56 or 84 stage units. Tap prices keep stable keys. Section and item `servingNames` change display labels only. The TV displays the first two priced keys in section order. A blank label shows the amount alone.
+
+The screen tile preview opens a native modal dialog and uses the full-size `ScreenPreview` player. The eye is a sibling of the selection and drag button.
+
+`look.save_design` stores the editable look, normalized slide layout, page and orientation in the exported JPEG’s media metadata. The browser renders a fixed full-HD frame with the shared stage and rasterizes it with modern-screenshot. Renaming the JPG also renames the preset. Deleting it removes the preset from Look.

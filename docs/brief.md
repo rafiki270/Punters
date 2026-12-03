@@ -228,3 +228,7 @@ was chosen. Correct any that are wrong.
 A beer can have a circular badge separate from its product photo. Its size determines how much room the row needs. Show the short description above the brewery, style and ABV. Show up to two priced servings, half before pint by default. Venues can name the sizes in Settings and override them for a particular beer, including a third pint, metric measures or a price without a label.
 
 In a split layout each panel can show an uploaded picture or selected menu sections. Support side-by-side and stacked pairs, one panel opposite two in all four directions, and portrait TVs. Each menu paginates inside its panel.
+
+Venue data and media must survive a restart and a restore from one SQLite backup.
+The JZP example uses five adjacent, independently editable landscape screens.
+A selected TV opens at full size with Space or its eye button. Saving a named design keeps its editable look and layout and adds its JPG to Media.

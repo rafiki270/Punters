@@ -36,7 +36,7 @@ export function ScreenPanel({ snap, screen, onPair }: Props) {
   const editingSlide = slides.find((s) => s.id === editing)
 
   const addSlide = async (designId: string) => {
-    const design = DESIGNS.find((d) => d.id === designId)!
+    const design = snap.savedDesigns?.find(d => d.id === designId) ?? DESIGNS.find(d => d.id === designId)!
     setPicking(false)
     const made = await act<Slide>('slides.add', { screenId: screen.id, layout: design.layout, config: design.config })
     if (made) setEditing(made.id)

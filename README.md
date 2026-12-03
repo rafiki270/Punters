@@ -98,3 +98,24 @@ are in [`TECH.md`](TECH.md) and [`AGENTS.md`](AGENTS.md).
 ## Licence
 
 Apache 2.0. See [`LICENSE`](LICENSE).
+
+## Save a venue
+
+Edits save automatically to `punters.db` in the server data directory. The database
+includes screen order, slides, prices, logos, uploads and thumbnails. Use SQLite’s
+online backup command to make a consistent copy while the server is running:
+
+```sh
+sqlite3 /path/to/data/punters.db ".backup '/path/to/backup.sqlite'"
+```
+
+To restore to a fresh installation, place the backup in an empty data directory as
+`punters.db` before starting the server. Punters rebuilds the media directory.
+On the first upgrade from an older version, keep the existing media directory
+beside the database so its files can be imported.
+
+The [Automat Matuška JZP example](examples/jzp/) sets up a five-screen Czech taproom on an empty venue.
+
+On **Screens**, select a TV and press **Space** or click the eye next to its status dot to see its live picture. Press **Escape** to return.
+
+**Save design** in a screen preview or under **Look** saves the current look and editable slide layout. Its full-HD JPG appears in **Media**, where **Download the original** saves it to your device. Choose the named design in **Look** to try its colours and fonts, or in **Add a slide** to reuse its layout.

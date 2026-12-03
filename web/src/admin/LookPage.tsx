@@ -20,6 +20,7 @@ import { pickUrl } from '../stage/Picture.tsx'
 import { Button, Field, Segmented, Switch } from '../ui/kit.tsx'
 import { MediaPicker, uploadFiles } from './MediaPicker.tsx'
 import { useJob } from './MediaTools.tsx'
+import { SaveDesign, type DesignSource } from './SaveDesign.tsx'
 import { SlidePreview } from './Preview.tsx'
 
 type Role = 'background' | 'text' | 'accent' | 'line'
@@ -54,6 +55,9 @@ export function LookPage() {
   const [sample, setSample] = useState('menu')
   const [portrait, setPortrait] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [designId, setDesignId] = useState('')
+  const [source, setSource] = useState<DesignSource | null>(null)
+  const preset = snap.savedDesigns?.find(d => d.id === designId)
   const changed = JSON.stringify(draft) !== JSON.stringify(saved)
 
   // Nothing here touches the TVs until "Put it on the screens": a manager can
@@ -73,11 +77,14 @@ export function LookPage() {
   const drop = () => {
     trying = null
     setDraft(saved)
+    setDesignId('')
+    if (sample === 'saved') setSample('menu')
   }
 
   const resolved = resolveLook(draft)
   const design = templateInfo(draft.template)
-  const chosen = SAMPLES.find((s) => s.id === sample)!.slide(snap)
+  const chosen = sample === 'saved' && preset ? preset : (SAMPLES.find(s => s.id === sample) ?? SAMPLES[0]!).slide(snap)
+  const page = sample === 'saved' ? preset?.page ?? 0 : 0
   const slide: Slide = {
     id: 'look-sample',
     playlistId: '',
@@ -95,6 +102,7 @@ export function LookPage() {
     <>
       <div className="page-head">
         <h1>Look</h1>
+        <Button onClick={() => setSource({ snap, slide, page, look: draft, portrait, name: preset?.name ?? snap.venue.name })}>Save design</Button>
         {changed && (
           <>
             <span className="muted">Not on your screens yet.</span>
@@ -107,13 +115,14 @@ export function LookPage() {
           </>
         )}
       </div>
+      {source && <SaveDesign source={source} onClose={() => setSource(null)} />}
       <div className="look">
         <div className="look-stage">
           <div className="look-preview" data-portrait={portrait ? '' : undefined}>
-            <SlidePreview snap={snap} slide={slide} portrait={portrait} look={draft} small={false} />
+            <SlidePreview snap={snap} slide={slide} page={page} portrait={portrait} look={draft} small={false} />
           </div>
           <div className="row-gap">
-            <Segmented value={sample} onChange={setSample} options={SAMPLES.map((s) => ({ value: s.id, label: s.label }))} />
+            <Segmented value={sample} onChange={setSample} options={[...(preset ? [{ value: 'saved', label: 'Saved layout' }] : []), ...SAMPLES.map(s => ({ value: s.id, label: s.label }))]} />
             <Segmented
               value={portrait ? 'p' : 'l'}
               onChange={(v) => setPortrait(v === 'p')}
@@ -129,16 +138,25 @@ export function LookPage() {
         <div className="look-side">
           <Block title="Design">
             <div className="templates">
+              {(snap.savedDesigns ?? []).map(d => {
+                const thumb = snap.media.find(m => m.id === d.id)
+                return <button className="template saved-template" type="button" key={d.id}
+                  data-on={designId === d.id ? '' : undefined} onClick={() => {
+                    setDesignId(d.id); setSample('saved'); setPortrait(d.portrait); change(d.look)
+                  }}>
+                  {thumb && <img src={pickUrl(thumb, 'thumb')} alt="" />}<span>{d.name}</span>
+                </button>
+              })}
               {TEMPLATES.map((t) => (
                 <button
                   type="button"
                   key={t.id}
                   className="template"
-                  data-on={draft.template === t.id ? '' : undefined}
+                  data-on={!preset && draft.template === t.id ? '' : undefined}
                   title={t.hint}
                   style={{ '--t-bg': t.background, '--t-fg': t.text, '--t-accent': t.accent, fontFamily: FONTS.find((f) => f.id === t.headFont)!.family } as CSSProperties}
                   // A new design starts with its own colours and fonts.
-                  onClick={() => change({ template: t.id, background: null, text: null, accent: null, line: null, headFont: null, bodyFont: null, lines: 'design' })}
+                  onClick={() => { setDesignId(''); if (sample === 'saved') setSample('menu'); change({ template: t.id, background: null, text: null, accent: null, line: null, headFont: null, bodyFont: null, lines: 'design' }) }}
                 >
                   <span>{t.name}</span>
                   <i />

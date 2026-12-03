@@ -1,3 +1,4 @@
+import { reconcileMedia } from './media/persistence.ts'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import os from 'node:os'
@@ -52,6 +53,7 @@ async function runOp(ctx: Ctx, op: Op, raw: unknown): Promise<unknown> {
 
 export async function buildServer(options: { dbFile?: string } = {}): Promise<Server> {
   const db = new Db(options.dbFile ?? path.join(config.dataDir, 'punters.db'))
+  reconcileMedia(db)
   const app: App = { db, hub: new Hub() }
   failInterruptedJobs(app)
   const http = Fastify({ bodyLimit: 16 * 1024 * 1024, logger: process.env.PUNTERS_LOG === '1' })

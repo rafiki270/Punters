@@ -327,7 +327,18 @@ export type AiStatus = z.infer<typeof AiStatus>
 
 // ---------- Whole-venue snapshot (what the admin loads) ----------
 
+export interface SavedDesign {
+  id: string
+  name: string
+  look: Look
+  portrait: boolean
+  layout: LayoutId
+  config: Record<string, unknown>
+  page: number
+}
+
 export interface Snapshot {
+  savedDesigns: SavedDesign[]
   venue: Venue
   sections: Section[]
   items: Item[]

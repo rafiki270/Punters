@@ -96,7 +96,8 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
   }, [media.id, snap.slides, snap.items, snap.venue.look])
   const image = media.kind === 'image'
   const parent = snap.media.find((m) => m.id === media.parentId)
-  const source = SOURCE_LABEL[media.source]
+  const preset = snap.savedDesigns?.some(d => d.id === media.id)
+  const source = preset ? 'Saved design' : SOURCE_LABEL[media.source]
   const used = usedIn !== null && usedIn.length > 0
   /** Puts a copy made here in every place the original is used. */
   const useInstead = (copy: Media) => void act('media.replace_uses', { fromId: media.id, toId: copy.id }).then((ok) => ok && toast('The new one is now used in place of the original.'))
@@ -143,7 +144,7 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
             </div>
           )}
           <div className="row-gap">
-            <a className="btn btn-plain" href={origUrl(media)} download>
+            <a className="btn btn-plain" href={origUrl(media)} download={preset ? media.name + '.jpg' : true}>
               Download the original
             </a>
             <Button variant="danger" icon="trash" onClick={() => setTool('delete')}>
@@ -158,7 +159,7 @@ function MediaDetail({ snap, media, onClose }: { snap: Snapshot; media: Media; o
       {tool === 'delete' && (
         <Confirm
           title={`Delete ${media.name}?`}
-          body={usedIn && usedIn.length > 0 ? `It is used in: ${usedIn.join(', ')}. Those places will be left without a picture.` : 'It is removed for good.'}
+          body={preset ? 'Deleting this JPG also removes its editable design from Look.' : usedIn && usedIn.length > 0 ? `It is used in: ${usedIn.join(', ')}. Those places will be left without a picture.` : 'It is removed for good.'}
           action="Delete"
           onConfirm={() => { void act('media.delete', { id: media.id }); onClose() }}
           onClose={() => setTool(null)}

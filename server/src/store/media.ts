@@ -1,4 +1,6 @@
+import { listDesigns, usesDesignAsset, replaceDesignAssets } from './designs.ts'
 import fs from 'node:fs'
+import { storeVariant } from '../media/persistence.ts'
 import path from 'node:path'
 import { type Media, type MediaSource, type MediaVariant, type Picture, slidePictureIds } from '@punters/shared'
 import { mediaDir } from '../config.ts'
@@ -33,24 +35,27 @@ export function getMedia(db: Db, venueId: string, mediaId: string): Media {
 }
 
 export function insertMedia(db: Db, venueId: string, media: Media, meta: Record<string, unknown> = {}): Media {
-  db.run(
-    `INSERT INTO media (id, venue_id, kind, name, width, height, bytes, duration_sec, source, parent_id, color, meta, variants, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    media.id,
-    venueId,
-    media.kind,
-    media.name,
-    media.width,
-    media.height,
-    media.bytes,
-    media.durationSec,
-    media.source,
-    media.parentId,
-    media.color,
-    JSON.stringify(meta),
-    JSON.stringify(media.variants),
-    media.createdAt,
-  )
+  db.tx(() => {
+    db.run(
+      `INSERT INTO media (id, venue_id, kind, name, width, height, bytes, duration_sec, source, parent_id, color, meta, variants, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      media.id,
+      venueId,
+      media.kind,
+      media.name,
+      media.width,
+      media.height,
+      media.bytes,
+      media.durationSec,
+      media.source,
+      media.parentId,
+      media.color,
+      JSON.stringify(meta),
+      JSON.stringify(media.variants),
+      media.createdAt,
+    )
+    for (const variant of media.variants) storeVariant(db, venueId, media.id, variant)
+  })
   return media
 }
 
@@ -80,6 +85,9 @@ export function mediaUsage(db: Db, venueId: string, mediaId: string): string[] {
   if (look.backgroundId === mediaId) used.push('Your background')
   const slides = listSlides(db, venueId).filter((s) => slidePictureIds(s).includes(mediaId))
   if (slides.length > 0) used.push(slides.length === 1 ? 'A slide' : `${slides.length} slides`)
+  for (const design of listDesigns(db, venueId)) {
+    if (design.id === mediaId || usesDesignAsset(design, mediaId)) used.push(`Saved design: ${design.name}`)
+  }
   return used
 }
 
@@ -98,6 +106,7 @@ export function deleteMedia(db: Db, venueId: string, mediaId: string): void {
       const pictures = (slide.config.pictures as Picture[]).map((p) => (p.id === mediaId ? { ...p, id: null } : p))
       db.run('UPDATE slide SET config = ? WHERE id = ?', JSON.stringify({ ...slide.config, pictures }), slide.id)
     }
+    replaceDesignAssets(db, venueId, mediaId, null)
     db.run('DELETE FROM media WHERE id = ? AND venue_id = ?', mediaId, venueId)
   })
   fs.rmSync(mediaFolder(venueId, mediaId), { recursive: true, force: true })
@@ -125,6 +134,7 @@ export function replaceUses(db: Db, venueId: string, fromId: string, toId: strin
       db.run('UPDATE slide SET config = ? WHERE id = ?', JSON.stringify({ ...slide.config, pictures }), slide.id)
       changed += 1
     }
+    changed += replaceDesignAssets(db, venueId, fromId, toId)
   })
   return changed
 }

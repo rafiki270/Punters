@@ -1,3 +1,4 @@
+import { listDesigns } from '../store/designs.ts'
 import { type Snapshot, TEMPLATE_FOR_VENUE, VENUE_KINDS } from '@punters/shared'
 import { Look } from '@punters/shared'
 import { z } from 'zod'
@@ -18,6 +19,7 @@ export function snapshot({ app, venueId }: Ctx): Snapshot {
   const { db, hub } = app
   return {
     venue: getVenue(db, venueId),
+    savedDesigns: listDesigns(db, venueId),
     sections: listSections(db, venueId),
     items: listItems(db, venueId),
     media: listMedia(db, venueId),
