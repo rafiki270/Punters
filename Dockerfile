@@ -1,41 +1,25 @@
-FROM node:20-bookworm-slim AS base
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
+COPY package.json package-lock.json ./
+COPY shared/package.json shared/
+COPY server/package.json server/
+COPY web/package.json web/
+RUN npm ci
+COPY . .
+RUN npm run build
 
-# Install server deps
-COPY package.json package-lock.json* tsconfig.json tsconfig.build.json ./
-RUN apt-get update \
- && apt-get install -y --no-install-recommends openssl ca-certificates \
- && rm -rf /var/lib/apt/lists/* \
- && npm ci || npm install
-
-# Copy Prisma schema before generating client
-COPY prisma ./prisma
-
-# Build server
-COPY src ./src
-RUN npm run prisma:generate && npm run build:server
-
-# Build web
-COPY web/package.json web/package-lock.json* ./web/
-RUN npm --prefix web ci || npm --prefix web install
-COPY web ./web
-RUN npm --prefix web run build
-
-FROM node:20-bookworm-slim AS runtime
+FROM node:24-bookworm-slim
 WORKDIR /app
-ENV NODE_ENV=production
-RUN apt-get update \
- && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/*
-COPY --from=base /app/dist ./dist
-COPY --from=base /app/node_modules ./node_modules
-COPY --from=base /app/web/dist ./web/dist
-COPY --from=base /app/web/public ./web/public
-COPY prisma ./prisma
-COPY docker-entrypoint.sh ./docker-entrypoint.sh
-RUN chmod +x ./docker-entrypoint.sh
-COPY package.json ./package.json
-# Default to port 80 in container; can override via PORT env
-ENV PORT=80
-EXPOSE 80
-CMD ["./docker-entrypoint.sh"]
+ENV NODE_ENV=production PUNTERS_DATA=/data PORT=4400
+# ffmpeg gives uploaded videos a poster frame and a length. Everything else works
+# without it, so it is opt-in: docker build --build-arg FFMPEG=1 .
+ARG FFMPEG=0
+RUN if [ "$FFMPEG" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; fi
+COPY --from=build /app/package.json /app/package-lock.json ./
+COPY --from=build /app/node_modules node_modules
+COPY --from=build /app/shared shared
+COPY --from=build /app/server server
+COPY --from=build /app/web/dist web/dist
+VOLUME /data
+EXPOSE 4400
+CMD ["node", "server/src/index.ts"]

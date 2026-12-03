@@ -1,90 +1,121 @@
-# Punters Taproom Display
+# Punters
 
-Punters is a digital beer board for pubs, taprooms, and tasting rooms. It keeps every TV in sync with your latest taps, prices, and house promos, so guests always see what’s pouring and what’s on offer.
+Punters runs the TVs above a bar or counter: what is on, what it costs, and the
+venue's own posters and photos. It is for any place with a menu on a screen: pubs,
+takeaways, fast-food counters, cafés and restaurants.
 
-## Why venues use Punters
-- **Sell what’s on now.** Instantly update taps, ABV, or prices from the admin overlay; changes hit every screen immediately.
-- **Upsell without printing.** Drop in seasonal offers, sponsor slides, or QR promos that rotate between beer pages.
-- **Look polished on any TV.** Light/dark themes, custom backgrounds, and optional logos keep your brand front and center.
-- **Stay resilient.** Runs locally (no cloud dependency) with offline caching, so the board keeps working even if Wi‑Fi flakes out.
+This is version 2, rebuilt from an empty tree. Version 1 is archived on the `v1`
+branch (tag `v1-archive`). What v2 has to be is written down in
+[`docs/brief.md`](docs/brief.md).
 
-## What you can show
-- Current draft list with brewery, style, ABV, and price per pour size.
-- Guest beers, cocktails, or other drinks organized by category.
-- Signature cocktails with hero image, manual ingredients line, and a single house price (toggle on/off when ingredients run out).
-- Promotional artwork or sponsor slides, including paired vertical images.
-- Optional logo badge with custom positioning, size, and background.
-- Countdown footer that tells guests when the next page/slide appears.
+> **Status: alpha.** It runs on a venue's own machine and everything below works
+> there. The hosted service, backup and the installers are not built yet. See
+> [where v2 stands](docs/v1-feature-map.md#8-where-v2-stands).
 
-## Control without leaving the floor
-- Pull up the admin overlay on any display to edit taps, upload media, or tweak layout.
-- Hide the logo or footer per slide to keep promos full-bleed.
-- Run out of a bottle? Tap the stop icon in **Other drinks** to hide it instantly without deleting the record—tap again when it’s back.
-- Pair or unpair images with a click; drag to reorder playlists.
-- Pause or skip slides on-demand for tastings or special announcements.
+## What you can do with it
 
-### Cocktails made simple
-- Create and edit cocktails from the dedicated **Cocktails** tab—upload a photo, paste ingredients, enter one price, and you’re done.
-- Keep the board accurate with the Enable/Disable toggle (soft archive) so out-of-stock drinks disappear without losing their details.
-- Cocktail slides share the same layout controls as Other Drinks (cell scale, indent, items-per-column) and can be shown alongside beers, drinks, or media per screen.
-- Arrangements now expose Beer, Drinks, Cocktails, and Media checkboxes, letting you mix and match content per TV without touching the rest of the playlist.
+- **Put a menu on a TV in minutes.** Open one address on the TV, type the code it
+  shows, and your menu is on it.
+- **Any beer on any tap.** Click a tap, type a few letters, pick the beer.
+- **Switch things on and off with one tap.** On, sold out, or off the menu.
+- **It always fits.** Three beers or thirty-five, the list is sized to the screen.
+  Nothing scrolls. When there is too much for one screen it turns the page, or
+  carries on across the next screen.
+- **See it before the customers do.** Every preview is drawn by the same code as
+  the TV, on the same clock. Plan a wall of screens and watch it before a single
+  TV is connected.
+- **Editable layout panels.** Pick a split, tap a panel and choose a picture or menu sections. Each list turns its own pages on landscape and portrait TVs.
+- **Beer badges and servings.** Upload a circular badge, choose its size, and add tasting notes above the brewery and style. Set the two serving names in Settings or override them on a beer. Only priced servings appear.
+- **15 designs.** Change any colour or font with a click and watch
+  your real menu change. Nothing reaches the TVs until you say so.
+- **Pictures that load fast.** Every upload is kept once and shrunk copies are made
+  for lists and screens. Crop, resize and reshape them in the library.
+- **Tonight.** Take a photo of a customer and put it on the screens for the
+  evening. It comes down by itself.
+- **Anything you can do, an AI assistant can do.** Every action is also an MCP tool.
 
-## Fits your setup
-- **Main + client TVs:** Run one “main” device (Raspberry Pi, mini PC, old laptop) and connect as many browser-based clients as you like.
-- **Multi-screen awareness:** Choose per-screen modes (ads-only, beers-only, drinks, or rotate everything) while keeping rotations aligned.
-- **Network-friendly:** Auto-discovers servers on your LAN, or point a client directly at a URL.
+AI is optional. With keys added in Settings, Punters can look up what a cocktail is,
+generate a photo of it, improve your food photos while keeping them truthful,
+rearrange a poster from landscape to portrait, and generate backgrounds. Without
+keys, the photo touch-up, reshaping and ready-made backgrounds still work on your
+own machine.
 
-## Get started
-1. **Pick your hardware.** A Raspberry Pi 4, fanless mini PC, or spare desktop can act as the “main” player; TVs only need a browser window pointed at it.
-2. **Install Punters.** Use the one-line installers below to pull the repo, install dependencies, and wire up kiosk mode.
-3. **Launch the board.** From the project directory run:
+## What it looks like
 
-```bash
-make launch80
-```
+A TV showing 34 beers on one screen, sized to fit:
 
-Prefer the default dev ports? Run:
+![A TV showing a 34-tap beer list in three columns](docs/screenshots/tv-34-taps.jpg)
 
-```bash
-make launch
-```
+The wall of screens in the admin, each one a live picture of its TV:
 
-4. **Keep it running.** Install Punters as a system service so it auto-starts on boot:
+![The Screens page with three screens](docs/screenshots/screens.jpg)
 
-```bash
-sudo make service
-```
-5. **Load your menu.** Open the Admin overlay, add sizes, beers, and promos, and the TVs will update in seconds.
+The tap board:
 
-### Install options
-- **Raspberry Pi kiosk:**
+![The tap board with 34 taps in two columns](docs/screenshots/tap-board.jpg)
 
-```bash
-sudo /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/refs/heads/main/scripts/rpi-install.sh)"
-```
+## Run it
 
-- **Docker host (Pi, mini PC, cloud VM):**
+You need [Node.js 24](https://nodejs.org) or newer.
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/main/deploy/install.sh)" -- --port 80 --data-dir /opt/punters/data --image ghcr.io/rafiki270/punters:latest
+git clone https://github.com/rafiki270/Punters.git
+cd Punters
+npm ci
+npm run build   # builds the web app once
+npm start       # http://localhost:4400
 ```
 
-- **Manual/dev setup (clone → install → launch):**
+Open the address it prints, answer two questions, and follow the three steps on
+screen to connect a TV. Your data lives in the `data` folder.
+
+Want to look around first? Start the server, then fill it with a demo pub:
 
 ```bash
-make install
-make launch80
+node scripts/demo.mjs
 ```
 
-Want a populated board while developing? Seed sample beers and tap assignments with:
+With Docker:
 
 ```bash
-make db-seed-demo
+docker compose up --build   # http://localhost:4400, data in ./data
 ```
 
-(Equivalent to `SEED_DEMO=1 npm run db:seed`; it only adds demo beers when the database has none, so it won't touch real data.)
+## On the TV
 
-### One-click updates
-Need the latest fixes? Open the Admin overlay, head to the System tab, and press **Check for updates**. Punters fetches the newest code and runs `git pull --ff-only` in the background, so you can keep serving beers while it updates.
+Open `http://<your-server>:4400/tv` in the TV's browser. It shows an eight-character
+code. In Punters, go to **Screens**, choose **Add TV** and type the code. The TV
+remembers itself after a restart.
 
-Need wiring diagrams, API docs, or contributor notes? Check **[TECH.md](TECH.md)** for the full engineering handbook, including architecture, commands, and deployment details.
+One computer driving several TVs opens one window per TV; the pairing screen offers
+to do this for you.
+
+## For developers
+
+Architecture, the operation list, the MCP endpoint and the rules for contributors
+are in [`TECH.md`](TECH.md) and [`AGENTS.md`](AGENTS.md).
+
+## Licence
+
+Apache 2.0. See [`LICENSE`](LICENSE).
+
+## Save a venue
+
+Edits save automatically to `punters.db` in the server data directory. The database
+includes screen order, slides, prices, logos, uploads and thumbnails. Use SQLite’s
+online backup command to make a consistent copy while the server is running:
+
+```sh
+sqlite3 /path/to/data/punters.db ".backup '/path/to/backup.sqlite'"
+```
+
+To restore to a fresh installation, place the backup in an empty data directory as
+`punters.db` before starting the server. Punters rebuilds the media directory.
+On the first upgrade from an older version, keep the existing media directory
+beside the database so its files can be imported.
+
+The [Automat Matuška JZP example](examples/jzp/) sets up a five-screen Czech taproom on an empty venue.
+
+On **Screens**, select a TV and press **Space** or click the eye next to its status dot to see its live picture. Press **Escape** to return.
+
+**Save design** in a screen preview or under **Look** saves the current look and editable slide layout. Its full-HD JPG appears in **Media**, where **Download the original** saves it to your device. Choose the named design in **Look** to try its colours and fonts, or in **Add a slide** to reuse its layout.

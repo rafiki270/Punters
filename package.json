@@ -1,42 +1,22 @@
 {
   "name": "punters",
-  "version": "0.1.0",
+  "version": "2.0.0-alpha.0",
   "private": true,
-  "description": "Punters Taproom Display - single server (Fastify) + React PWA",
+  "description": "Punters: menu screens for any venue with TVs above the counter",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["shared", "server", "web"],
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build:server": "tsc -p tsconfig.build.json",
-    "start": "node dist/server.js",
-    "test": "npm run test:unit",
-    "test:unit": "rm -rf dist-tests && tsc -p tsconfig.test.json && if find dist-tests -name '*.test.js' -print -quit | grep -q .; then find dist-tests -name '*.test.js' -print0 | xargs -0 node --test; else echo 'No compiled tests found; skipping.'; fi && rm -rf dist-tests",
-    "test:unit:clean": "rm -rf dist-tests",
-    "test:smoke": "node scripts/run-smoke.mjs",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init",
-    "db:seed": "ts-node prisma/seed.ts",
-    "build:web": "npm --prefix web run build",
-    "dev:web": "npm --prefix web run dev",
-    "preview:web": "npm --prefix web run preview",
-    "build": "npm run build:web && npm run build:server"
-  },
-  "dependencies": {
-    "bonjour-service": "^1.1.1",
-    "@fastify/cors": "^10.0.0",
-    "@fastify/multipart": "^9.0.3",
-    "@fastify/static": "^8.0.0",
-    "@fastify/cookie": "^11.0.0",
-    "@prisma/client": "^5.22.0",
-    "bcryptjs": "^2.4.3",
-    "fastify": "^5.0.0",
-    "image-size": "^1.1.4",
-    "jsonwebtoken": "^9.0.2",
-    "socket.io": "^4.7.5",
-    "zod": "^3.23.8"
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --workspace web",
+    "start": "node server/src/index.ts",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm run test --workspaces --if-present",
+    "check": "npm run typecheck && npm run test && npm run build"
   },
   "devDependencies": {
-    "prisma": "^5.16.1",
-    "ts-node": "^10.9.2",
-    "tsx": "^4.7.0",
-    "typescript": "^5.5.4"
+    "@types/node": "^24.0.0",
+    "typescript": "^7.0.2"
   }
 }
