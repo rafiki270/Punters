@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { storeVariant } from '../media/persistence.ts'
 import path from 'node:path'
 import { type Media, type MediaSource, type MediaVariant, type Picture, slidePictureIds } from '@punters/shared'
 import { mediaDir } from '../config.ts'
@@ -33,24 +34,27 @@ export function getMedia(db: Db, venueId: string, mediaId: string): Media {
 }
 
 export function insertMedia(db: Db, venueId: string, media: Media, meta: Record<string, unknown> = {}): Media {
-  db.run(
-    `INSERT INTO media (id, venue_id, kind, name, width, height, bytes, duration_sec, source, parent_id, color, meta, variants, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    media.id,
-    venueId,
-    media.kind,
-    media.name,
-    media.width,
-    media.height,
-    media.bytes,
-    media.durationSec,
-    media.source,
-    media.parentId,
-    media.color,
-    JSON.stringify(meta),
-    JSON.stringify(media.variants),
-    media.createdAt,
-  )
+  db.tx(() => {
+    db.run(
+      `INSERT INTO media (id, venue_id, kind, name, width, height, bytes, duration_sec, source, parent_id, color, meta, variants, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      media.id,
+      venueId,
+      media.kind,
+      media.name,
+      media.width,
+      media.height,
+      media.bytes,
+      media.durationSec,
+      media.source,
+      media.parentId,
+      media.color,
+      JSON.stringify(meta),
+      JSON.stringify(media.variants),
+      media.createdAt,
+    )
+    for (const variant of media.variants) storeVariant(db, venueId, media.id, variant)
+  })
   return media
 }
 

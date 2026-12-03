@@ -98,3 +98,20 @@ are in [`TECH.md`](TECH.md) and [`AGENTS.md`](AGENTS.md).
 ## Licence
 
 Apache 2.0. See [`LICENSE`](LICENSE).
+
+## Save a venue
+
+Edits save automatically to `punters.db` in the server data directory. The database
+includes screen order, slides, prices, logos, uploads and thumbnails. Use SQLite’s
+online backup command to make a consistent copy while the server is running:
+
+```sh
+sqlite3 /path/to/data/punters.db ".backup '/path/to/backup.sqlite'"
+```
+
+To restore to a fresh installation, place the backup in an empty data directory as
+`punters.db` before starting the server. Punters rebuilds the media directory.
+On the first upgrade from an older version, keep the existing media directory
+beside the database so its files can be imported.
+
+The [Automat Matuška JZP example](examples/jzp/) sets up a five-screen Czech taproom on an empty venue.

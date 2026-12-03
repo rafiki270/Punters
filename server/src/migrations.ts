@@ -160,4 +160,12 @@ export const MIGRATIONS: string[] = [
    ALTER TABLE section ADD COLUMN serving_names TEXT NOT NULL DEFAULT '{}';
    UPDATE section SET price_labels = '["Half","Pint"]'
      WHERE kind = 'tap' AND json(price_labels) = '["Pint","Half"]';`,
+  `CREATE TABLE media_chunk (
+    venue_id TEXT NOT NULL REFERENCES venue(id) ON DELETE CASCADE,
+    media_id TEXT NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    bytes BLOB NOT NULL,
+    PRIMARY KEY (venue_id, media_id, filename, seq)
+  ) WITHOUT ROWID;`,
 ]
