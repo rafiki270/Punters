@@ -128,6 +128,19 @@ export function listWaiting(db: Db, online: Online): WaitingTv[] {
     .map((r) => ({ id: String(r.id), code: String(r.code), width: Number(r.width), height: Number(r.height) }))
 }
 
+/**
+ * Forgets TVs that were never added and have gone away: a browser tab opened
+ * once, a TV that was replaced. Paired TVs are never forgotten.
+ */
+export function pruneWaiting(db: Db, online: Online): void {
+  const unpaired = 'id NOT IN (SELECT device_id FROM screen WHERE device_id IS NOT NULL)'
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000
+  db.run(`DELETE FROM device WHERE ${unpaired} AND COALESCE(last_seen_at, created_at) < ?`, weekAgo)
+  // A hard ceiling, so nobody can fill the database by opening the TV address in a loop.
+  const rows = db.all<{ id: string }>(`SELECT id FROM device WHERE ${unpaired} ORDER BY COALESCE(last_seen_at, created_at) DESC LIMIT -1 OFFSET 500`)
+  for (const row of rows) if (!online(row.id)) db.run('DELETE FROM device WHERE id = ?', row.id)
+}
+
 /** Reads a typed code however it was typed: "k7qm-2xhp", "K7QM 2XHP". */
 export const normaliseCode = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '')
 

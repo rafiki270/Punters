@@ -1,4 +1,4 @@
-import { ITEM_TAGS, type Item, type ItemTag, SECTION_KINDS, SECTION_KIND_INFO, type Section, type Snapshot } from '@punters/shared'
+import { ITEM_TAGS, type Item, type ItemTag, SECTION_KINDS, SECTION_KIND_INFO, type Section, type Snapshot, parsePrice, priceInput } from '@punters/shared'
 import { useState } from 'react'
 import { act, toast } from '../lib/store.ts'
 import { pickUrl } from '../stage/Picture.tsx'
@@ -223,6 +223,30 @@ export function SectionSettings({ snap, section, onClose }: { snap: Snapshot; se
               <input className="input input-short" value={label} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && addLabel()} onBlur={addLabel} placeholder="Add a size" aria-label="New price column" />
             )}
           </div>
+        </Field>
+        <Field label="Usual prices" hint="A new item starts with these, so only the odd ones need typing.">
+          <span className="price-boxes">
+            {(section.priceLabels.length > 0 ? section.priceLabels : ['']).map((l) => (
+              <label key={l} className="price-box">
+                {l && <span>{l}</span>}
+                <Input
+                  className="input-price"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  ariaLabel={`Usual price ${l}`}
+                  value={priceInput(section.defaultPrices[l], snap.venue.currency)}
+                  onCommit={(text) => {
+                    const parsed = parsePrice(text, snap.venue.currency)
+                    if (parsed === undefined) return toast('That price could not be read. Use numbers, like 6.50.', 'error')
+                    const defaultPrices = { ...section.defaultPrices }
+                    if (parsed === null) delete defaultPrices[l]
+                    else defaultPrices[l] = parsed
+                    save({ defaultPrices })
+                  }}
+                />
+              </label>
+            ))}
+          </span>
         </Field>
         <Field label="When something runs out">
           <Segmented

@@ -20,7 +20,7 @@ import { getOp } from './ops/index.ts'
 import type { Op } from './ops/registry.ts'
 import { hashToken } from './ops/system.ts'
 import { Hub } from './realtime.ts'
-import { clearTemporary, deviceByKey, hello, touch } from './store/screens.ts'
+import { clearTemporary, deviceByKey, hello, pruneWaiting, touch } from './store/screens.ts'
 import { tvFeed } from './tv.ts'
 
 export interface Server {
@@ -170,6 +170,7 @@ export async function buildServer(options: { dbFile?: string } = {}): Promise<Se
   // tidies the list and updates the admin.
   const sweep = setInterval(() => {
     for (const venueId of clearTemporary(db, { expiredBefore: Date.now() })) app.hub.changed(venueId)
+    pruneWaiting(db, app.hub.isOnline)
   }, 30_000)
   sweep.unref()
 

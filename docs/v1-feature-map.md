@@ -240,6 +240,7 @@ Checked against the list above on 3 December 2026.
 | Numbered taps, assign by typing, create while assigning, clear, kicked, history | The tap board. Kicked is "sold out"; the section chooses struck-through or hidden. |
 | Beers, other drinks, cocktails, food as separate kinds | One menu of sections; a section's kind decides its fields. |
 | Serve sizes and per-size prices | Price columns per section. |
+| Default price templates | Usual prices per section, prefilled into new items. |
 | Archive, hidden, disabled | One switch: on, sold out, off. |
 | Beer colour, guest and dietary flags | Kept, and now shown on the TV. |
 | Rotation, per-page duration, page indicator | Slides with their own durations; page dots. |
@@ -266,11 +267,10 @@ backgrounds; the Tonight spotlight; logo preparation.
 | --- | --- |
 | Backup and restore | Nothing yet. Until then, copy the `data` folder. |
 | Hosted sign-in, organisations, shared menus | Hosted mode has no sign-in. Self-hosted only. |
-| Raspberry Pi kiosk installer, system service, published image | A `Dockerfile` exists and has not been built or run. |
+| Raspberry Pi kiosk installer, system service, published image | The container image builds and starts (`docker compose up --build`). Nothing is published, and there is no kiosk installer. |
 | `punters.local` discovery | The address is shown in Settings instead. |
 | Factory reset, update button | Not built. |
 | Translations of the interface | English only. Currency and number style are settings. |
-| Default prices for new items | In the data and the API; no control in the admin. |
 | Controls on the TV itself (pause, next, admin overlay) | Done from the admin instead. |
 | IBU, "coming soon" taps, ticker and clock slots | Dropped. |
 | Scheduling by time of day, CSV import | Never existed; still not built. |

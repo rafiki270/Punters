@@ -11,8 +11,10 @@ RUN npm run build
 FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production PUNTERS_DATA=/data PORT=4400
-# ffmpeg gives videos a poster frame and a length. Everything else works without it.
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
+# ffmpeg gives uploaded videos a poster frame and a length. Everything else works
+# without it, so it is opt-in: docker build --build-arg FFMPEG=1 .
+ARG FFMPEG=0
+RUN if [ "$FFMPEG" = "1" ]; then apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*; fi
 COPY --from=build /app/package.json /app/package-lock.json ./
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/shared shared
