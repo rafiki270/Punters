@@ -1,0 +1,56 @@
+html:has(.tv), html:has(.tv-pair), html:has(.tv-wait) { background: #000; }
+.tv, .tv-pair, .tv-wait { position: fixed; inset: 0; overflow: hidden; background: #000; }
+.tv-turn { position: absolute; }
+.tv-wait { display: grid; place-items: center; color: #777; font: 500 2vmin system-ui, sans-serif; }
+.tv-enter { animation: tv-fade 0.6s ease both; }
+@keyframes tv-fade { from { opacity: 0; } }
+
+.tv-identify {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vmin;
+  color: #fff;
+  background: hsl(var(--hue) 62% 34%);
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  animation: tv-fade 0.25s ease both;
+}
+.tv-identify b { font-size: 46vmin; font-weight: 800; line-height: 0.9; font-variant-numeric: tabular-nums; }
+.tv-identify span { font-size: 7vmin; font-weight: 600; }
+
+.tv-pair {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3.2vmin;
+  padding: 6vmin;
+  color: #f4efe6;
+  background: radial-gradient(ellipse at 50% 0%, #2a2118, #14110f 70%);
+  font-family: 'Inter Variable', system-ui, sans-serif;
+  text-align: center;
+}
+.tv-pair h1 { margin: 0; font-size: 5.4vmin; font-weight: 700; letter-spacing: -0.01em; }
+.tv-code { display: flex; gap: 5vmin; margin: 1vmin 0; }
+.tv-code-group { display: flex; gap: 1.4vmin; }
+.tv-code span {
+  width: 9.4vmin;
+  height: 12vmin;
+  display: grid;
+  place-items: center;
+  border: 0.4vmin solid #f2b33d;
+  border-radius: 1.6vmin;
+  background: rgb(242 179 61 / 0.08);
+  font: 700 7.6vmin 'Space Mono', ui-monospace, monospace;
+  color: #fff;
+}
+.tv-pair p { margin: 0; font-size: 3.1vmin; color: #cfc6b8; max-width: 34em; }
+.tv-pair p b { color: #fff; }
+.tv-pair-foot { font-size: 2vmin !important; color: #8f8778 !important; }
+.tv-pair-more { position: absolute; bottom: 3vmin; display: flex; flex-direction: column; align-items: center; gap: 1vmin; font-size: 1.8vmin; color: #cfc6b8; }
+.tv-pair-more button { font: inherit; color: #cfc6b8; background: none; border: 0.2vmin solid #5a5245; border-radius: 99px; padding: 1vmin 2.2vmin; cursor: pointer; }
+.tv-pair-more button:hover { color: #fff; border-color: #f2b33d; }

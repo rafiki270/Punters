@@ -1,207 +1,199 @@
-# Punters Taproom Display
+# Punters: how it is built
 
-Local-first web app to power taproom TVs with live beer lists and scheduled promotional content. Runs on a “main” device (often a Raspberry Pi) and one or more “client” display devices that stay in sync.
+A TypeScript workspace with three packages. Node.js 24 runs the server's TypeScript
+directly, so only the web app has a build step.
 
-## Current Features
-- Beers & taps: assign beers, kick/clear, keep tap history, and manage sizes with default pricing templates.
-- Cocktails: image + ingredient block + single price with enable/disable toggles, alphabetical list, and dedicated display slides.
-- Other drinks: categorized bottle/can lists, per-size prices, and a stop-icon toggle that flips the `disabled` flag so items vanish from displays without deleting them.
-- Media: upload promo images, order them, control pairing, hide logo/footer per asset, and play them in rotation.
-- Rotation: configurable duration (default 90 s), countdown footer, multi-screen synchronization, per-device display modes (inherit/all/beer/drinks/ads), and per-screen content toggles (beer/drinks/cocktails/media).
-- Display: React/Vite PWA with offline cache, auto-hide admin overlay, optional logo positioning/scaling, and per-device column/item overrides.
-- Settings: global theme, background, spacing, and logo controls; device overrides for layout and content filters.
-- Localization: server exposes `/api/i18n/:locale` and the admin/display consume those resources.
-
-## Tech Stack
-- Single server app: Node.js + TypeScript (Fastify) with Socket.IO; also serves the built frontend
-- Frontend: React + Vite + TypeScript (PWA)
-- Styling: Tailwind CSS (+ headless components for admin)
-- Data: SQLite via Prisma; assets (images) stored in the database
-- Package manager: npm
-- i18n: i18next
-- Packaging: Docker Compose for one-command install
-
-## Architecture & AI Hand-off
-- See `ARCHITECTURE.md` for the architectural paradigm, layering, and conventions developers should follow when extending the system.
-- See `AI.md` for a concise hand-off brief if another AI assistant needs to continue from the current state.
-
-## Modes & Discovery
-- Modes: The Node process can run in `server` (main) or `client` mode via `MODE` env var (default `server`).
-  - Server mode: advertises itself over Bonjour/mDNS (type `_punters._tcp`) and exposes full admin overlays.
-  - Client mode: shows only Settings and a Server picker; data editing is hidden; the Display fetches from the selected main server.
-- Discovery: In client mode, `/api/discovery/servers` lists discovered servers on the LAN; the Admin overlay includes a dropdown to select and save one. The selection is saved in the browser and used to fetch display data from `http://<server-host>:<port>`.
-  - Fallback: If no servers are discovered, you can manually enter the server URL in the Admin overlay (Server tab).
-
-## Prerequisites
-- Node.js 20+ and npm
-- Git
-- For Raspberry Pi: Raspberry Pi OS (Bookworm or later) with Chromium installed
-
-## Quick Start
-- Clone repo and install deps (root + web)
-  - `make install`
-- Configure environment
-  - Copy `.env.example` to `.env` and adjust if needed
-- Initialize database
-  - `npm run prisma:generate`
-  - `npm run prisma:migrate`
-  - `npm run db:seed`
-- Run in development
-  - Server: `npm run dev` (http://localhost:3000)
-  - Web (separate terminal): `npm run dev:web` (http://localhost:5173)
-  - The web dev server proxies `/api` and `/socket.io` to the server
-- Build and run in one process (serving static web)
-  - `npm run build`
-  - `npm start` (http://localhost:3000)
-- Docker (one-command install)
-  - `docker compose up --build`
-
-## Testing
-- Unit suite (services + modules): `npm run test:unit`
-  - Compiles the TypeScript tests into `dist-tests/` and runs them via Node's built-in test runner.
-- Browser smoke (optional): `npm run test:smoke`
-  - Requires `@playwright/test` and a running display host (e.g., `npm --prefix web run preview`).
-  - Skips automatically when Playwright is not installed (useful for offline/dev environments).
-
-## Server Details
-- Port: `3000` (configurable via `PORT` environment variable)
-- Health: `GET /api/health`
-- Settings: `GET/PUT /api/settings` (returns default price maps)
-- Sizes: `GET/POST/PUT/DELETE /api/sizes`
-- Beers: `GET /api/beers`, `GET /api/beers/search?q=...`, `GET/PUT/DELETE /api/beers/:id`, `GET/PUT /api/beers/:id/prices`
-- Taps: `GET /api/taps`, `PUT /api/taps/config`, `PUT/DELETE /api/taps/:number/assign`, `POST /api/taps/:number/status`, `GET /api/taps/:number/history`
-- Cocktails: `GET /api/cocktails?active=true`, `GET /api/cocktails/:id`, `POST /api/cocktails`, `PUT /api/cocktails/:id`, `DELETE /api/cocktails/:id` (soft-disable)
-- Drinks: `GET /api/drinks?active=true&disabled=false&withPrices=true`, `GET /api/drinks/:id`, `POST /api/drinks`, `PUT /api/drinks/:id`, `DELETE /api/drinks/:id` (soft-delete via `active=false`). The admin stop icon flips `disabled` on/off; disabled drinks stay editable but never appear on the display fetches.
-- Display data:
-  - `GET /api/display/beerlist` — assigned beers sorted by tap number (empty taps omitted)
-  - `GET /api/display/ads` — ad/media assets (includes hide flags; only "Show"-enabled items are returned)
-- Media: `GET /api/assets`, `POST /api/upload` (JPG/PNG), `DELETE /api/assets/:id`, `GET /api/assets/:id/content`
-- Devices: `GET/POST /api/devices`, `PUT/DELETE /api/devices/:id`
-- i18n: `GET /api/i18n/:locale`
-- Auth: `POST /api/auth/set-password`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/status`
-- Admin ops: `POST /api/admin/factory-reset/request`, `POST /api/admin/factory-reset`
-- Logging: set `DISPLAY_LOG_LEVEL=info` to re-enable noisy socket/display connection logs; default `debug` keeps those events at debug level so production logs stay readable.
-
-### Auth toggle
-- Default: disabled. Enable by calling `POST /api/auth/set-password` with `{ password, confirm }` (must match). When enabled, protected endpoints require `Authorization: Bearer <token>` (from login) or the provided cookie.
-- Changing password when enabled requires `{ current }` in the same request to verify the existing password.
-- Mutations guard: All admin-mutating routes (settings PUT, sizes POST/PUT/DELETE, beers POST/PUT/DELETE/prices, taps config/assign/clear/status, media upload/delete, devices POST/PUT/DELETE) require auth when enabled; are open when disabled.
-
-### Factory reset
-- Two-step flow to reduce accidents:
-  - `POST /api/admin/factory-reset/request` to obtain a short-lived 6-digit code.
-  - `POST /api/admin/factory-reset` with `{ "code": "XXXXXX" }` to wipe data and restore defaults (sizes, settings).
-
-## Makefile shortcuts
-- Run `make help` to list available commands.
-- `make launch` — one-shot dev: installs dependencies (unless `SKIP_INSTALL=1`), prepares DB (generate/migrate/seed), then starts web (5173) + server (3000).
-  - Prints detected LAN IPs so you can open `http://<ip>:5173/` from other devices.
-- `make launch80` — same as `launch` but serves the web app on port 80 instead of 5173.
-  - On macOS/Linux/Windows, port 80 is privileged; run with sudo/Administrator: `sudo make launch80`.
-- `make install` — install dependencies
-- `make prisma-generate` — generate Prisma client
-- `make prisma-migrate` — run migrations (dev)
-- `make db-seed` — seed defaults (sizes, settings)
-- `make dev` — run server in dev mode on 3000
-- `make dev-web` — run web dev server on 5173
-- `make build` — build web and server
-- `make start` — start built server (serves web)
-- `make docker-up` / `make docker-down` / `make docker-logs`
-
-## Backend Features Implemented
-- **Settings API:** Global settings with theme, rotation, locale, currency, default display size; responds with default price maps; PUT guarded by auth when enabled.
-- **Sizes + Prices:** CRUD for serve sizes; beer prices managed per size; guest beer flag; defaults prefill from DefaultPrice on beer create/assign.
-- **Beers:** CRUD, archive, typeahead search; prices endpoint to upsert per-size values.
-  - Beer form allows uploading a badge image inline; the image is uploaded and linked to the beer automatically.
-- **Taps:** Numeric taps, set tap count, assign/create+assign, clear, status (on/off/coming_soon/kicked), and per-tap history; beer list ordered by tap number.
-- **Media (DB-backed):** Upload JPG/PNG, list, delete; binary served via `/api/assets/:id/content` with cache headers; stored with mimeType, dimensions, size.
-- **Devices:** CRUD for device displayMode and layout (columns/items-per-column) to drive pagination.
-- **Auth (optional):** Single password; enable via set-password with confirm and current (when changing); login sets token/cookie; all admin mutations guarded when enabled.
-- **Factory Reset:** Two-step confirmation (request code, then confirm) to wipe and reseed defaults.
-- **Display Data:** `/api/display/beerlist` and `/api/display/ads` power the rotating display.
-- **Sync Tick:** Socket.IO `tick` broadcast every second for future slide synchronization.
-
-## Display rotation
-- Default route shows the Display view (dark mode by default).
-- Rotates through beer pages and advert images using the rotation time in Settings.
-- Beer pages are built from assigned taps, ordered by tap number. If no beers are set, a centered message “No beers are set yet” is shown.
-- If there is only one page total, the countdown footer is hidden.
-- Overlay Admin panel can be toggled in the Display via a floating button; UI controls auto-hide after inactivity.
-  - Admin overlays include Settings, Sizes, Beers (add + edit), Taps, and Media. Changes trigger in-place data refresh (no full page reload) so the display updates immediately.
-  - Taps (server mode): set number of taps; per-tap whisperer to assign beers with client-side filtering; Clear and Kicked actions.
-  - Devices (server mode): set per-device layout (columns, items-per-column) and content mode (All, Beers only, Media only).
-- Ad images are rendered in aspect-fit mode.
-
-## Exposing on Your Network
-- Development (Vite): The dev server runs on `http://<your-ip>:5173` and is now bound to all interfaces. After `make launch`, open the Display on other devices via `http://<your-ip>:5173/`.
-  - Vite proxies API calls to `http://localhost:3000`; no extra config needed on the same host.
-  - If you see HMR warnings on remote devices, it’s safe to ignore during early development.
-- Production (single server): Build with `npm run build` and start with `npm start`, then open `http://<your-ip>:3000/`.
-- Docker: `docker compose up --build` publishes port 3000; connect to `http://<your-ip>:3000/`.
-- Security: When exposing beyond a trusted LAN, enable the admin password (`POST /api/auth/set-password`) so admin routes are protected.
-
-## Raspberry Pi
-- One-line interactive install (choose Server or Client):
-  - `sudo /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/refs/heads/main/scripts/rpi-install.sh)"`
-
-What it sets up
-- Console kiosk: boots to TTY1, autologins a kiosk user, starts Xorg + a tiny WM (Openbox) + Chromium fullscreen.
-- Installs Node.js 18+, npm, Chromium, git, and helpers.
-- Clones/updates this repo at `INSTALL_DIR` (default `/opt/punters`) and writes `/etc/default/punters-kiosk`.
-- Client mode: opens Chromium to your remote URL.
-- Server mode: runs `make launch80` locally (web on port 80) and opens Chromium to `http://localhost`.
-
-Common installer options (env)
-- `INSTALL_DIR=/opt/punters` — target directory (default shown).
-- `PIXEL_DOUBLE=1` — default Yes for 4K crispness.
-- `SKIP_SPLASH=1` — skip and remove Plymouth splash for faster boots.
-- `ENABLE_VNC=0` — VNC off by default; set `1` to enable.
-- `KIOSK_USER=kiosk` — user for autologin.
-
-Examples
-- Fast client install (no splash/VNC):
-  - `sudo SKIP_SPLASH=1 ENABLE_VNC=0 PIXEL_DOUBLE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/refs/heads/main/scripts/rpi-install.sh)"`
-- Explicit install dir:
-  - `sudo INSTALL_DIR=/opt/punters /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/refs/heads/main/scripts/rpi-install.sh)"`
-
-Switching modes later (no reinstall)
-- Client (point to server):
-  - Local repo: `sudo KIOSK_USER=kiosk bash /opt/punters/scripts/rpi-enable-kiosk.sh client http://server.local`
-  - Remote: `curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/refs/heads/main/scripts/rpi-enable-kiosk.sh | sudo KIOSK_USER=kiosk bash -s -- client http://server.local`
-- Server: `sudo KIOSK_USER=kiosk bash /opt/punters/scripts/rpi-enable-kiosk.sh server`
-- Config file: `/etc/default/punters-kiosk` (fields: `MODE`, `CLIENT_URL`, `INSTALL_DIR`).
-
-Display tuning
-- Force mode/rate: add to `/etc/default/punters-kiosk`:
-  - `FORCE_MODE=1920x1080` and `FORCE_RATE=60` (often best for TVs), or `FORCE_MODE=3840x2160` for 4K.
-- 4K UI scale: `BROWSER_FLAGS="--high-dpi-support=1 --force-device-scale-factor=2"`.
-
-Logs and troubleshooting
-- Kiosk log: `~/.local/share/punters/kiosk.log` (or `/tmp/punters/kiosk.log`) for the autologin user.
-- X startup: `~/.local/share/punters/startx.log` (or `/tmp/punters/startx.log`).
-- Disable VNC overlay if not needed: `sudo systemctl disable --now vncserver-x11-serviced`.
-- Remove old boot splash: `sudo bash /opt/punters/scripts/rpi-remove-splash.sh`.
-
-### Docker-based install
-We publish a multi-arch image (amd64, arm64) to GHCR on tagged releases. Prisma requires a 64-bit OS on Raspberry Pi (Pi 3/4/5 on 64-bit RPi OS).
-
-Deploy to a Pi (or any Debian-based host) with:
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/rafiki270/Punters/main/deploy/install.sh)" -- --port 80 --data-dir /opt/punters/data --image ghcr.io/rafiki270/punters:latest
+```
+shared/   Pure logic used by both sides: types, the fit engine, frames, the
+          rotation schedule, layouts, designs. No I/O.
+server/   Fastify + SQLite (Node's built-in driver) + sharp. Stores everything,
+          serves the web app, pushes live updates, exposes operations.
+web/      React + Vite. The admin, and the TV player at /tv.
+docs/     brief.md (what the product must be) and v1-feature-map.md (what v1 did,
+          and where v2 stands against it).
+scripts/  ci.mjs (check steps), dev.mjs (run both for development), demo.mjs.
 ```
 
-Flags:
-- `--port`: host port to expose (default 80)
-- `--data-dir`: persistent data dir (default `/opt/punters/data`)
-- `--watchtower`: include auto-updater service (optional)
-- `--image`: container image (default placeholder; set to your GHCR image)
+## Run and check
 
-The script installs Docker + Compose (if needed), writes `/opt/punters/docker-compose.yml`, then runs `docker compose up -d`.
+| | |
+| --- | --- |
+| `npm ci` | install locked dependencies |
+| `npm run dev` | server on 4400 (restarts on change) and web on 4401 (hot reload) |
+| `npm run build` then `npm start` | production: one process on 4400 serving the built web app |
+| `npm run typecheck`, `npm test` | typecheck all packages; run the tests (Node's test runner) |
+| `node scripts/demo.mjs` | fill an empty server with a demo pub |
 
-## Contributing
-- Open issues or proposals based on REQUIREMENTS.md.
-- Keep changes small and focused; we’ll evolve the structure incrementally.
+Checks run on the build fleet through the recipes in `builderella.toml`.
 
-## License
-TBD.
+Settings are environment variables, all optional: see `.env.example`.
+
+## The ideas that hold it together
+
+### 1. One operation registry, two doors
+
+Everything the product can do is an operation: a name, a one-line summary, a Zod
+input schema and a function (`server/src/ops/`). There are 58.
+
+- The admin calls `POST /api/rpc/<name>` with JSON.
+- Agents call the same operations as MCP tools at `/mcp` (`menu.add_item` is the
+  tool `menu_add_item`). The tool list is generated from the registry, so there is no
+  second list to keep in step.
+
+After any operation that changes something, every admin page and TV of that venue is
+told to refetch. Files are the one exception to JSON: `POST /api/media` takes
+multipart uploads (agents use `media.upload` or `media.import_url`).
+
+MCP is stateless Streamable HTTP. Send `Authorization: Bearer <token>`; tokens are
+made in Settings (`tokens.create`) and stored hashed. On a self-hosted server with no
+passcode the endpoint also answers without a token, like the rest of the API.
+
+### 2. Nothing scrolls: the fit engine
+
+`shared/src/fit.ts` lays lists out on a virtual stage whose short side is 900 units.
+Given the rows to show and the area available it chooses rows per column, the number
+of columns and the text size:
+
+- **auto** picks the largest text at which everything fits one page, limited by both
+  the row height and the column width, never below a readable minimum
+  (`MIN_FONT`, about 22 px on a 1080p TV);
+- when that is not possible it fills pages as full as readability allows;
+- a size chosen by the user (bigger/smaller) is honoured, and takes as many pages as
+  it needs.
+
+The renderer sizes every element in stage units (`--u`, a CSS container-query unit),
+so a 200 px thumbnail and a 4K TV draw the same picture. Tests pin the cases the
+product is judged on: 35 beers, 30 cocktails and 4 beers, landscape and portrait.
+
+### 3. Frames and a shared clock
+
+`shared/src/frames.ts` turns a playlist's slides into frames: one per slide, or one
+per page of a slide whose list ran over. `shared/src/schedule.ts` works out which
+frame a screen shows from the frames, the playlist's start time and the clock. It is
+a pure function, so every TV computes it alone and they all agree; no messages pass
+between screens and nothing drifts. Next, Back and Hold move or freeze the start
+time. Screens sharing a playlist either mirror each other or *spread*: each takes
+the next frame along and they move on together.
+
+Each TV measures the server's clock when it fetches its feed and keeps the offset.
+
+### 4. One renderer
+
+`web/src/stage/` draws a frame. The TV uses it full screen; the admin uses the same
+components for the wall, the simulator, thumbnails, the layout picker and the slide
+editor, driven by the same `usePlayback` hook on the same clock. A preview is not a
+mock-up of the TV; it is the TV.
+
+A list steps around a logo in a top corner: only the column under the logo gives up
+rows (`menuCorner` in `frames.ts`), so no band is lost across the whole screen. When
+a list has to run to several pages, the rows are shared evenly between them.
+
+### 5. Screens and TVs are separate
+
+A **screen** is a place on the wall with its slides. A **TV** (`device`) is a browser
+window that opened `/tv`. A screen can exist with no TV, which is how a wall is
+planned and simulated first. A screen that shows another screen's slides keeps its
+own (`own_playlist_id`) and gets them back when the two are separated. A TV with no
+screen shows an eight-character code;
+`screens.add` pairs it, `screens.release` unpairs it and gives it a new code. The
+TV's key is kept in a ten-year cookie and in local storage. The last feed is cached
+on the TV, so a TV that restarts with no network still shows its menu.
+
+### 6. Pictures
+
+Every upload is kept as it is and as WebP copies whose longest side is 320, 640,
+1280 and 2560 px (never enlarged, transparency kept), cached under
+`data/media/<venue>/<id>/`, served from `/files/` with immutable cache headers. Lists load the
+320 px copy; TVs load the copy that fits. Edits (crop, turn, resize), enhancements,
+reshaping and generated pictures are saved as new pictures linked to their source.
+Uploads stream to disk. Originals and registered variants are also stored in SQLite in 1 MiB chunks, in the transaction that creates the media row. On startup the server imports legacy files and recreates missing or truncated serving copies from SQLite.
+
+Slow picture work runs as a job (`server/src/ai/jobs.ts`): the operation returns at
+once and the result appears in the library.
+
+### 7. AI is optional and behind one seam
+
+| Feature | With keys | Without |
+| --- | --- | --- |
+| Look an item up | Anthropic API with web search (`ai/research.ts`) | not available |
+| Improve a photo, scale 1 to 5 | image model, told to keep the product as photographed | light, colour and sharpness on this machine (`media/effects.ts`) |
+| Landscape to portrait and back | image model re-lays out the graphic | whole graphic over a blurred copy of itself |
+| Generate an item photo, a background, a fun guest photo | image model (OpenAI or Gemini, `ai/images.ts`) | drawn backgrounds only |
+
+Keys come from the environment, or on a self-hosted server from Settings. The image
+model is the provider's default unless `PUNTERS_IMAGE_MODEL` names one. The prompts
+are in `ai/prompts.ts`; they are the product's taste and are written to forbid
+invented food, bigger portions, text and stock-photo gloss.
+
+Reference pictures found during research are fetched only from public addresses
+(`ai/references.ts` refuses private and loopback hosts, redirects and large files).
+
+### 8. One codebase, hosted or self-hosted
+
+Every table carries `venue_id`. `PUNTERS_MODE=selfhosted` (the default) has exactly
+one venue and, unless a passcode is set, trusts the local network. `hosted` expects
+sign-in, which is **not built yet**: in that mode only access tokens work. When it is
+built it will use UnlikeOtherAI as the sole store of people, organisations and teams;
+a venue keeps only the references `org_ref` and `team_ref`.
+
+## Data
+
+SQLite, in `data/punters.db`. The schema is the list of migrations in
+`server/src/migrations.ts`; append to change it. Tables: `venue`, `section`, `item`,
+`item_event` (tap and status history), `media`, `media_chunk`, `playlist`, `slide`, `device`,
+`screen`, `job`, `token`, `setting`.
+
+Money is stored in minor units. A section defines its price columns
+(`["Half", "Pint"]`, or none for a single price) and each item holds a price per
+column.
+
+## HTTP surface
+
+| | |
+| --- | --- |
+| `POST /api/rpc/<operation>` | run an operation |
+| `GET /api/events` | live updates for the admin (Server-Sent Events) |
+| `POST /api/media` | upload pictures and videos |
+| `ALL /mcp` | MCP endpoint |
+| `POST /api/tv/hello`, `GET /api/tv/feed`, `GET /api/tv/events` | a TV introducing itself, fetching what to show, and listening |
+| `GET /api/session`, `POST /api/login`, `POST /api/logout` | passcode (self-hosted) |
+| `GET /files/...` | stored pictures |
+| `GET /api/health` | health check |
+
+## Operations
+
+`venue.get` (everything in one read), `venue.setup`, `venue.update`, `look.update`,
+`look.set_logo` · `menu.add_section`, `menu.update_section`, `menu.delete_section`,
+`menu.order_sections`, `menu.add_item`, `menu.update_item`, `menu.set_status`,
+`menu.delete_item`, `menu.order_items` · `taps.assign`, `taps.clear`, `taps.history`
+· `screens.create`, `screens.add`, `screens.release`, `screens.update`,
+`screens.order`, `screens.remove`, `screens.identify`, `screens.reload`,
+`screens.share`, `screens.unshare`, `screens.next`, `screens.back`, `screens.pause` ·
+`slides.add`, `slides.update`, `slides.duplicate`, `slides.delete`, `slides.order` ·
+`spotlight.show`, `spotlight.clear` · `media.rename`, `media.usage`, `media.delete`,
+`media.edit`, `media.replace_uses`, `media.import_url`, `media.upload`,
+`media.draw_background` ·
+`ai.status`, `ai.configure`, `ai.research_item`, `ai.generate_item_photo`,
+`ai.enhance_photo`, `ai.reformat`, `ai.generate_background`, `ai.fun_photo` ·
+`system.info`, `system.set_passcode`, `tokens.create`, `tokens.list`,
+`tokens.revoke`.
+
+Each operation's summary and input schema are served by MCP `tools/list`.
+
+## Tests
+
+- `shared/tests`: the fit engine, frames, layouts, designs and the schedule.
+- `server/tests`: operations through the real HTTP app against an in-memory
+  database: setup, taps, on/off, pairing and release, planned screens, sharing,
+  slides, the spotlight, the picture pipeline, the logo, access control, and that MCP
+  offers and runs every operation.
+
+The web app has no automated tests yet; it is checked by hand in a browser.
+
+The `panels` layout stores a shape, split percentage, menu settings per panel and corresponding picture slots. The fit engine measures each list against its own rectangle. The slide advances through the longest list while shorter lists repeat. Legacy split layouts remain readable.
+
+Beer badges reference image media separately from photos. Badge diameter is 32, 56 or 84 stage units. Tap prices keep stable keys. Section and item `servingNames` change display labels only. The TV displays the first two priced keys in section order. A blank label shows the amount alone.
+
+The screen tile preview opens a native modal dialog and uses the full-size `ScreenPreview` player. The eye is a sibling of the selection and drag button.
+
+`look.save_design` stores the editable look, normalized slide layout, page and orientation in the exported JPEG’s media metadata. The browser renders a fixed full-HD frame with the shared stage and rasterizes it with modern-screenshot. Renaming the JPG also renames the preset. Deleting it removes the preset from Look.

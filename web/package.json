@@ -1,32 +1,45 @@
 {
-  "name": "punters-web",
-  "version": "0.1.0",
+  "name": "@punters/web",
+  "version": "2.0.0-alpha.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test \"tests/**/*.test.ts\"",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview --port 4173"
+    "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@dnd-kit/core": "^6.2.0",
-    "@dnd-kit/sortable": "^8.0.0",
-    "@dnd-kit/utilities": "^3.2.2",
-    "@dnd-kit/modifiers": "^6.0.1",
-    "i18next": "^23.11.5",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-i18next": "^13.5.0",
-    "socket.io-client": "^4.7.5"
+    "@fontsource-variable/bitter": "^5.3.0",
+    "@fontsource-variable/dm-sans": "^5.3.0",
+    "@fontsource-variable/fraunces": "^5.0.0",
+    "@fontsource-variable/fredoka": "^5.3.0",
+    "@fontsource-variable/inter": "^5.0.0",
+    "@fontsource-variable/josefin-sans": "^5.3.0",
+    "@fontsource-variable/lora": "^5.3.0",
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource-variable/oswald": "^5.0.0",
+    "@fontsource-variable/outfit": "^5.0.0",
+    "@fontsource-variable/playfair-display": "^5.3.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@fontsource/alfa-slab-one": "^5.3.0",
+    "@fontsource/anton": "^5.0.0",
+    "@fontsource/barlow-condensed": "^5.3.0",
+    "@fontsource/bebas-neue": "^5.3.0",
+    "@fontsource/caveat-brush": "^5.0.0",
+    "@fontsource/dm-serif-display": "^5.3.0",
+    "@fontsource/lilita-one": "^5.3.0",
+    "@fontsource/space-mono": "^5.3.0",
+    "@punters/shared": "*",
+    "modern-screenshot": "4.7.0",
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^4.3.1",
-    "@types/react": "^18.3.3",
-    "@types/react-dom": "^18.3.0",
-    "autoprefixer": "^10.4.19",
-    "postcss": "^8.4.41",
-    "tailwindcss": "^3.4.10",
-    "typescript": "^5.5.4",
-    "vite": "^5.4.1"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
   }
 }

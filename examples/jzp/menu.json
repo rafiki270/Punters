@@ -1,0 +1,30 @@
+{
+  "beers": [
+    ["Desítka", "desitka", "Lager", 4.2, 10, 38, 74, 182],
+    ["Dvanáctka", "dvanactka", "Lager", 5.1, 12, 40, 74, 182],
+    ["California", "california", "APA", 5.3, 12, 55, 87, 215],
+    ["Jahodový koktejl", "jahoda", "Fruited milkshake IPA", 6.5, 17, 20, 95, 235],
+    ["Raptor", "raptor", "IPA", 6.3, 15, 55, 87, 215],
+    ["Kazbětka", "kazbetka", "Kölsch", 4.9, 11, 30, 87, 215],
+    ["Kyselá Máňa", "mana", "Gose", 4.4, 10, 15, 95, 235],
+    ["Chmelový střízlivec", "strizlivec", "Alc. free IPA · <0,5 %", null, 6, 30, 74, 182]
+  ],
+  "small": [
+    ["Grilované Padrón papričky", "Uzená sůl", 198, "papricky"],
+    ["Karamelizovaný BBQ bůček", "Kimchi, okurky, chléb z pekárny Krystal", 262, "bucek"],
+    ["Hovězí tatarák na chlebu", "Olivy, sušená rajčata, rozmarýn, pecorino", 287, "hovezi"],
+    ["Tvarůžkový tatarák na chlebu", "Tvarůžky v naší desítce, čerstvý sýr, ředkvička", 228, "tvaruzky"],
+    ["Roastbeef", "Lanýžová majonéza, šalotka, okurka, hořčice, chléb", 281, "roastbeef"],
+    ["Pečená řepa", "Šlehaná feta, křen, ořechy, kopr, focaccia", 225, "repa"]
+  ],
+  "grill": [
+    ["Cheeseburger", "Hovězí krk, čedar, cibulová marmeláda, hořčičná majonéza, pickles", 304, "burger"],
+    ["Kuřecí sendvič", "Křupavé kuřecí stehno, slaninový ranch, pickles, salát", 275, "sendvic"],
+    ["„Kaťák“ na bramboráku", "Roastbeef, zelenina, demi-glace, sýr Herold", 296, "katak"],
+    ["Špíz na Yakitori grilu", "Vepřová krkovice, smažená hořčice, chilli kečup, opečený chléb", 231, "spiz"]
+  ],
+  "dessert": [["Grilovaný ananas", "Zmrzlina z černého piva", 167, "ananas"]],
+  "shots": ["Automat Zelená", "Automat Čert", "Navrátilova Slivovica", "Hruškovice Agnes", "Borovička G22", "Summer Gin G22", "Meruňkový likér", "Nusa Caña Rum", "Pickle shot"],
+  "wine": ["Sylvánské zelené", "Riesling", "Frankovka", "Frizzante", "Cider Aspall · 0,33 l"],
+  "soft": ["Domácí limonáda", "Chmelová soda", "Kombucha JZT · mango · 0,25 l"]
+}
